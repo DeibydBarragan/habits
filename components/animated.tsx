@@ -1,9 +1,29 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+}
+
+// En móvil (<md) o con reduced-motion se renderiza sin animación JS:
+// evita stagger que re-monta listas y baja INP en gamas medias.
+export function useReducedAnimation() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const mqMobile = window.matchMedia("(max-width: 767px)");
+    const mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(mqMobile.matches || mqReduce.matches);
+    update();
+    mqMobile.addEventListener("change", update);
+    mqReduce.addEventListener("change", update);
+    return () => {
+      mqMobile.removeEventListener("change", update);
+      mqReduce.removeEventListener("change", update);
+    };
+  }, []);
+  return reduced;
 }
 
 const item = {
@@ -18,6 +38,10 @@ export function Stagger({
   children: React.ReactNode;
   className?: string;
 }) {
+  const reduced = useReducedAnimation();
+  if (reduced) {
+    return <ul className={className}>{children}</ul>;
+  }
   return (
     <motion.ul
       className={className}
@@ -37,6 +61,10 @@ export function StaggerItem({
   children: React.ReactNode;
   className?: string;
 }) {
+  const reduced = useReducedAnimation();
+  if (reduced) {
+    return <li className={className}>{children}</li>;
+  }
   return (
     <motion.li className={className} variants={item} transition={{ duration: 0.32, ease: "easeOut" }}>
       {children}
@@ -53,6 +81,10 @@ export function FadeIn({
   className?: string;
   delay?: number;
 }) {
+  const reduced = useReducedAnimation();
+  if (reduced) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div
       className={className}

@@ -27,8 +27,8 @@ export function AppNav({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/15 dark:border-white/10 bg-background/85 dark:bg-background/80 backdrop-blur-xl">
-      <div className={`mx-auto flex items-center justify-between px-5 py-3 transition-all duration-300 ${containerClass}`}>
+    <header className="sticky top-0 z-40 border-b border-white/15 dark:border-white/10 bg-background/85 dark:bg-background/80 backdrop-blur-md md:backdrop-blur-xl">
+      <div className={`mx-auto flex items-center justify-between px-5 py-3 ${containerClass}`}>
         <span className="text-sm font-semibold tracking-tight" translate="no">
           habits
         </span>
@@ -41,7 +41,7 @@ export function AppNav({
           </Button>
         </div>
       </div>
-      <div className={`mx-auto overflow-x-auto px-5 pb-3 transition-all duration-300 ${containerClass}`}>
+      <div className={`mx-auto overflow-x-auto px-5 pb-3 ${containerClass}`}>
         <Tabs selectedKey={pathname} onSelectionChange={(key) => router.push(String(key))}>
           <Tabs.List aria-label={t.nav.navLabel}>
             {LINKS.map((l) => (

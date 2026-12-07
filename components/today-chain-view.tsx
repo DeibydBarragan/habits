@@ -2,15 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button, ProgressBar, Spinner } from "@heroui/react";
 import { ArrowDown, ArrowRight, Check, ChevronDown, Clock, Lock, Minus, Pencil, Plus, RotateCcw, X, Sparkles } from "lucide-react";
 import { useLang } from "@/components/language";
 import { CategoryIcon } from "@/components/category-icon";
 import { AppTooltip } from "@/components/app-tooltip";
+import { useReducedAnimation } from "@/components/animated";
 import { StreakBadge } from "@/components/streak-badge";
 import { computeChainStreak } from "@/lib/streak";
-import { ChainEditModal } from "@/components/chain-edit-modal";
+const ChainEditModal = dynamic(
+  () => import("@/components/chain-edit-modal").then((m) => m.ChainEditModal),
+  { ssr: false }
+);
 import type { Habit, HabitCategory, HabitLog } from "@/lib/types";
 
 type Props = {
@@ -268,12 +273,32 @@ function ChainTrack({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeNodeRef = useRef<HTMLDivElement>(null);
   const effectiveDate = selectedDate || today;
+  // En móvil el colapso height:auto de framer-motion hace layout thrash: render instantáneo
+  const reducedMotion = useReducedAnimation();
+
+  // Mapa fusionado: logs de servidor + overrides optimistas del día seleccionado.
+  // Sin esto la racha quedaría desactualizada hasta el refresh diferido (8s).
+  const mergedLogsByHabit = useMemo(() => {
+    if (optimisticLogs.size === 0) return logsByHabit;
+    const merged = new Map(logsByHabit);
+    for (const [habitId, opt] of optimisticLogs) {
+      if (opt && opt.date !== effectiveDate) continue;
+      const inner = new Map(merged.get(habitId));
+      if (opt === null) {
+        inner.delete(effectiveDate);
+      } else {
+        inner.set(effectiveDate, opt);
+      }
+      merged.set(habitId, inner);
+    }
+    return merged;
+  }, [logsByHabit, optimisticLogs, effectiveDate]);
 
   // Compute chain streak with same freeze rules as individual habits
   const chainStreak = useMemo(() => {
     if (chain.isSingle) return null;
-    return computeChainStreak(chain.habits, logsByHabit, today);
-  }, [chain, logsByHabit, today]);
+    return computeChainStreak(chain.habits, mergedLogsByHabit, today);
+  }, [chain, mergedLogsByHabit, today]);
 
   // Determine completion and unlock states for every node in this chain
   const nodeStates = useMemo(() => {
@@ -334,16 +359,16 @@ function ChainTrack({
     return nodeStates.filter((n) => n.isDone).length;
   }, [nodeStates]);
 
-  // Auto-scroll to the newly unlocked / current active habit
+  // Auto-scroll to the newly unlocked / current active habit (instantáneo en móvil)
   useEffect(() => {
     if (!isCollapsed && activeNodeRef.current && scrollContainerRef.current) {
       activeNodeRef.current.scrollIntoView({
-        behavior: "smooth",
+        behavior: reducedMotion ? "auto" : "smooth",
         inline: "center",
         block: "nearest",
       });
     }
-  }, [currentTarget?.habit.id, isCollapsed]);
+  }, [currentTarget?.habit.id, isCollapsed, reducedMotion]);
 
   return (
     <div className="flex flex-col gap-3 w-full">
@@ -425,7 +450,7 @@ function ChainTrack({
         </div>
       </div>
 
-      {!chain.isSingle && chain.headHabitId && (
+      {!chain.isSingle && chain.headHabitId && isEditModalOpen && (
         <ChainEditModal
           isOpen={isEditModalOpen}
           onClose={() => setIsEditModalOpen(false)}
@@ -436,7 +461,64 @@ function ChainTrack({
         />
       )}
 
-      {/* Responsive pipeline track with smooth collapse/expand animation */}
+      {/* Responsive pipeline track: animado en desktop, instantáneo en móvil */}
+      {reducedMotion ? (
+        !isCollapsed && (
+          <div className="w-full overflow-hidden">
+            <div
+              ref={scrollContainerRef}
+              className={
+                chain.isSingle
+                  ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 w-full py-1"
+                  : "flex flex-col md:flex-row items-center md:items-stretch gap-3 md:gap-0 overflow-x-auto py-3 px-1"
+              }
+            >
+              {nodeStates.map((node, index) => {
+                const isLast = index === nodeStates.length - 1;
+                const isTarget = node.isCurrentTarget;
+
+                return (
+                  <div
+                    key={node.habit.id}
+                    ref={isTarget ? activeNodeRef : undefined}
+                    className={`flex ${
+                      chain.isSingle
+                        ? "w-full"
+                        : "flex-col md:flex-row items-center w-full md:w-auto shrink-0"
+                    }`}
+                  >
+                    {/* The Pipeline Node */}
+                    <ChainNode
+                      habit={node.habit}
+                      cat={categories.find((c) => c.id === node.habit.category_id)}
+                      log={node.log}
+                      isSaving={node.isSaving}
+                      isDone={node.isDone}
+                      isMissed={node.isMissed}
+                      isUnlocked={node.isUnlocked}
+                      isCurrentTarget={isTarget}
+                      isSingle={chain.isSingle}
+                      t={t}
+                      onMark={(status, count) => onMark(node.habit, status, count)}
+                      onUnmark={() => onUnmark(node.habit.id)}
+                      onBump={(d, cId) => onBump(node.habit, d, cId)}
+                      onOpenRunner={() => onOpenRunner(node.habit.id)}
+                    />
+
+                    {/* Connecting Arrow between chain nodes */}
+                    {!chain.isSingle && !isLast && (
+                      <ChainConnector
+                        isPreviousDone={node.isDone}
+                        isPreviousMissed={node.isMissed}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )
+      ) : (
       <AnimatePresence initial={false}>
         {!isCollapsed && (
           <motion.div
@@ -501,6 +583,7 @@ function ChainTrack({
           </motion.div>
         )}
       </AnimatePresence>
+      )}
     </div>
   );
 }

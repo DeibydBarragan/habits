@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { Button, Card, ProgressBar, Spinner } from "@heroui/react";
 import { BarChart3, Clock, Layers, PieChart, Workflow } from "lucide-react";
 import { useLang } from "@/components/language";
 import { FadeIn } from "@/components/animated";
 import { StreakBadge } from "@/components/streak-badge";
 import { AppTooltip } from "@/components/app-tooltip";
-import { SearchableSelect } from "@/components/searchable-select";
+const SearchableSelect = dynamic(
+  () => import("@/components/searchable-select").then((m) => m.SearchableSelect),
+  { ssr: false }
+);
 import { CategoryIcon } from "@/components/category-icon";
 import { buildHabitChains, computeChainStats } from "@/lib/chains";
 import { isHabitActiveOn, shiftDate, weekdayIso, toLocalISODate, type Habit, type HabitCategory, type HabitChain, type HabitLog } from "@/lib/types";
@@ -44,14 +49,25 @@ type Props = {
   today: string;
 };
 
+function useNoTooltips() {
+  const [noTip, setNoTip] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px), (pointer: coarse)");
+    const update = () => setNoTip(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return noTip;
+}
+
 export function ReportsClient({
   habits,
   categories,
-  logs,
   logsByHabit = new Map(),
   streaks,
   today: initialToday,
-}: Props) {
+}: Omit<Props, "logs"> & { logs?: HabitLog[] }) {
   const { lang, t } = useLang();
   const [today, setToday] = useState(initialToday);
 
@@ -79,16 +95,43 @@ export function ReportsClient({
   const [view, setView] = useState<"bar" | "pie">("bar");
   const [, startTransition] = useTransition();
   const [savingDate, setSavingDate] = useState<string | null>(null);
+  // En móvil/táctil se omiten los 31 portales de tooltip por celda (ahorra listeners + re-posicionado en scroll)
+  const noTooltips = useNoTooltips();
+  const router = useRouter();
+  // Overrides optimistas por fecha para el hábito seleccionado (evita refresh global por tap)
+  const [overrides, setOverrides] = useState<Map<string, HabitLog | null>>(new Map());
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleRefresh = () => {
+    if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => router.refresh(), 5000);
+  };
+  useEffect(() => {
+    return () => {
+      if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    };
+  }, []);
+  // Limpia overrides del hábito anterior al cambiar de selección
+  useEffect(() => {
+    setOverrides(new Map());
+  }, [selHabitId]);
 
   const now = new Date(today + "T12:00:00");
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
 
-  // Currently selected habit
+  // Currently selected habit (O(1) vía logsByHabit + overrides optimistas)
   const habit = habits.find((h) => h.id === selHabitId) ?? habits[0];
-  const habitLogs = useMemo(
-    () => (habit ? logs.filter((l) => l.habit_id === habit.id) : []),
-    [logs, habit]
-  );
+  const habitLogs = useMemo(() => {
+    if (!habit) return [];
+    const base = logsByHabit.get(habit.id);
+    const list = base ? [...base.values()] : [];
+    if (overrides.size === 0) return list;
+    const map = new Map(list.map((l) => [l.date, l]));
+    for (const [date, ov] of overrides) {
+      if (ov === null) map.delete(date);
+      else map.set(date, ov);
+    }
+    return [...map.values()];
+  }, [habit, logsByHabit, overrides]);
 
   // Currently selected chain
   const chain = chains.find((c) => c.id === selChainId) ?? chains[0];
@@ -157,14 +200,15 @@ export function ReportsClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [habit, habitLogs, today]);
 
-  // Global rates for habits
+  // Global rates for habits (O(H) vía logsByHabit, sin filter O(H·L) por hábito)
   const globalHabitRates = useMemo(() => {
     return habits.map((h) => {
-      const r = resolvedRate(h, logs.filter((l) => l.habit_id === h.id));
+      const entries = logsByHabit.get(h.id) ? [...logsByHabit.get(h.id)!.values()] : [];
+      const r = resolvedRate(h, entries);
       return { habit: h, pct: r.pct, done: r.done, total: r.total };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habits, logs, today]);
+  }, [habits, logsByHabit, today]);
 
   // Stats for currently selected chain
   const chainStats = useMemo(() => {
@@ -180,12 +224,37 @@ export function ReportsClient({
     });
   }, [chains, logsByHabit, today]);
 
+  // Comparativas globales: paginadas para no montar 100 ProgressBars de golpe
+  const [showAllGlobals, setShowAllGlobals] = useState(false);
+  useEffect(() => {
+    setShowAllGlobals(false);
+  }, [reportMode, selHabitId, selChainId]);
   const cells = monthGrid(ym.y, ym.m);
   const logMap = useMemo(() => new Map(habitLogs.map((l) => [l.date, l])), [habitLogs]);
 
   function cycleDay(date: string) {
     if (!habit || savingDate === date) return;
     const cur = logMap.get(date)?.status;
+    const nextStatus = !cur ? "done" : cur === "done" ? "missed" : null;
+    // Optimista inmediato: pinta la celda sin esperar red ni refresh global
+    setOverrides((prev) => {
+      const next = new Map(prev);
+      if (nextStatus === null) {
+        next.set(date, null);
+      } else {
+        const target = habit.target_count ?? 1;
+        next.set(date, {
+          id: logMap.get(date)?.id ?? `opt-${habit.id}-${date}`,
+          user_id: habit.user_id,
+          habit_id: habit.id,
+          date,
+          status: nextStatus,
+          count: habit.tracking_mode === "count" ? (nextStatus === "done" ? target : (logMap.get(date)?.count ?? 0)) : null,
+          counts: (logMap.get(date)?.counts as Record<string, number>) ?? {},
+        });
+      }
+      return next;
+    });
     setSavingDate(date);
     startTransition(async () => {
       try {
@@ -194,15 +263,42 @@ export function ReportsClient({
           fd.set("date", date);
           fd.set("status", "done");
           if (habit.tracking_mode === "count") fd.set("count", String(habit.target_count ?? 1));
-          await saveLog(habit.id, fd);
+          const res = await saveLog(habit.id, fd);
+          if ((res as { error?: string })?.error) {
+            setOverrides((prev) => {
+              const next = new Map(prev);
+              next.delete(date);
+              return next;
+            });
+          } else {
+            scheduleRefresh();
+          }
         } else if (cur === "done") {
           const fd = new FormData();
           fd.set("date", date);
           fd.set("status", "missed");
           if (habit.tracking_mode === "count") fd.set("count", String(logMap.get(date)?.count ?? 0));
-          await saveLog(habit.id, fd);
+          const res = await saveLog(habit.id, fd);
+          if ((res as { error?: string })?.error) {
+            setOverrides((prev) => {
+              const next = new Map(prev);
+              next.delete(date);
+              return next;
+            });
+          } else {
+            scheduleRefresh();
+          }
         } else {
-          await clearLog(habit.id, date);
+          const res = await clearLog(habit.id, date);
+          if ((res as { error?: string })?.error) {
+            setOverrides((prev) => {
+              const next = new Map(prev);
+              next.delete(date);
+              return next;
+            });
+          } else {
+            scheduleRefresh();
+          }
         }
       } finally {
         setSavingDate(null);
@@ -439,8 +535,8 @@ export function ReportsClient({
                 <Card.Content className="p-5">
                   <p className="mb-3 text-sm font-semibold">{t.reports.global}</p>
                   <div className="flex flex-col gap-3">
-                    {globalHabitRates.map(({ habit: h, pct, done, total }) => (
-                      <div key={h.id}>
+                    {(showAllGlobals ? globalHabitRates : globalHabitRates.slice(0, 12)).map(({ habit: h, pct, done, total }) => (
+                      <div key={h.id} className="cv-auto">
                         <div className="mb-1 flex justify-between text-xs">
                           <span className="truncate font-medium">{h.name}</span>
                           <span className="tabular-nums text-muted">{done}/{total} · {pct}%</span>
@@ -453,6 +549,16 @@ export function ReportsClient({
                       </div>
                     ))}
                   </div>
+                  {globalHabitRates.length > 12 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="mt-3 text-xs"
+                      onPress={() => setShowAllGlobals((v) => !v)}
+                    >
+                      {showAllGlobals ? t.views.hideTrack : `Mostrar más (${globalHabitRates.length - 12}…)`}
+                    </Button>
+                  )}
                 </Card.Content>
               </Card>
             </div>
@@ -490,6 +596,26 @@ export function ReportsClient({
                         : status === "missed" ? "bg-danger"
                         : status === "rest" ? "border border-border"
                         : "bg-default";
+                      const dayButton = (
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => cycleDay(date)}
+                          aria-label={`${dayLabel(date)}: ${statusLabel}`}
+                          aria-live="polite"
+                          className={`flex w-full h-full cursor-pointer items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!active ? "text-muted/40" : l?.status === "done" ? "font-semibold text-white" : l?.status === "missed" ? "bg-danger/15 text-danger" : "bg-default text-muted hover:text-foreground"} ${isToday ? "ring-2 ring-accent" : ""}`}
+                          style={l?.status === "done" ? { backgroundColor: habit.color } : undefined}
+                        >
+                          {isSaving ? <Spinner size="sm" color="current" aria-label={t.reports.editDay} /> : Number(date.slice(8))}
+                        </button>
+                      );
+                      if (noTooltips) {
+                        return (
+                          <span key={date} className="w-full aspect-square">
+                            {dayButton}
+                          </span>
+                        );
+                      }
                       return (
                         <AppTooltip
                           key={date}
@@ -504,17 +630,7 @@ export function ReportsClient({
                           }
                           className="w-full aspect-square"
                         >
-                          <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => cycleDay(date)}
-                            aria-label={`${dayLabel(date)}: ${statusLabel}`}
-                            aria-live="polite"
-                            className={`flex w-full h-full cursor-pointer items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!active ? "text-muted/40" : l?.status === "done" ? "font-semibold text-white" : l?.status === "missed" ? "bg-danger/15 text-danger" : "bg-default text-muted hover:text-foreground"} ${isToday ? "ring-2 ring-accent" : ""}`}
-                            style={l?.status === "done" ? { backgroundColor: habit.color } : undefined}
-                          >
-                            {isSaving ? <Spinner size="sm" color="current" aria-label={t.reports.editDay} /> : Number(date.slice(8))}
-                          </button>
+                          {dayButton}
                         </AppTooltip>
                       );
                     })}
@@ -690,8 +806,8 @@ export function ReportsClient({
                 <Card.Content className="p-5">
                   <p className="mb-3 text-sm font-semibold">{t.views.tabChains} - {t.reports.global}</p>
                   <div className="flex flex-col gap-3">
-                    {globalChainRates.map(({ chain: c, rate30d, completedDays, activeDays }) => (
-                      <div key={c.id}>
+                    {(showAllGlobals ? globalChainRates : globalChainRates.slice(0, 12)).map(({ chain: c, rate30d, completedDays, activeDays }) => (
+                      <div key={c.id} className="cv-auto">
                         <div className="mb-1 flex justify-between text-xs">
                           <span className="truncate font-medium">{c.name}</span>
                           <span className="tabular-nums text-muted">{completedDays}/{activeDays} · {rate30d}%</span>
@@ -704,6 +820,16 @@ export function ReportsClient({
                       </div>
                     ))}
                   </div>
+                  {globalChainRates.length > 12 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="mt-3 text-xs"
+                      onPress={() => setShowAllGlobals((v) => !v)}
+                    >
+                      {showAllGlobals ? t.views.hideTrack : `Mostrar más (${globalChainRates.length - 12}…)`}
+                    </Button>
+                  )}
                 </Card.Content>
               </Card>
             </div>
@@ -769,6 +895,22 @@ export function ReportsClient({
                         : status === "rest" ? "border border-border"
                         : "bg-default";
 
+                      const chainDay = (
+                        <div
+                          aria-label={`${dayLabel(date)}: ${statusLabel}`}
+                          className={`flex w-full h-full select-none items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!isRest && status === "done" ? "font-semibold text-white" : status === "missed" ? "bg-danger/15 text-danger font-medium" : status === "rest" ? "text-muted/40" : "bg-default text-muted"} ${isToday ? "ring-2 ring-accent" : ""}`}
+                          style={status === "done" ? { backgroundColor: activeColor } : undefined}
+                        >
+                          {Number(date.slice(8))}
+                        </div>
+                      );
+                      if (noTooltips) {
+                        return (
+                          <span key={date} className="w-full aspect-square">
+                            {chainDay}
+                          </span>
+                        );
+                      }
                       return (
                         <AppTooltip
                           key={date}
@@ -783,13 +925,7 @@ export function ReportsClient({
                           }
                           className="w-full aspect-square"
                         >
-                          <div
-                            aria-label={`${dayLabel(date)}: ${statusLabel}`}
-                            className={`flex w-full h-full select-none items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!isRest && status === "done" ? "font-semibold text-white" : status === "missed" ? "bg-danger/15 text-danger font-medium" : status === "rest" ? "text-muted/40" : "bg-default text-muted"} ${isToday ? "ring-2 ring-accent" : ""}`}
-                            style={status === "done" ? { backgroundColor: activeColor } : undefined}
-                          >
-                            {Number(date.slice(8))}
-                          </div>
+                          {chainDay}
                         </AppTooltip>
                       );
                     })}

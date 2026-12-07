@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import {
   Button,
   Input,
@@ -10,7 +11,10 @@ import {
 } from "@heroui/react";
 import { useLang } from "@/components/language";
 import { IconPicker } from "@/components/icon-picker";
-import { SearchableSelect } from "@/components/searchable-select";
+const SearchableSelect = dynamic(
+  () => import("@/components/searchable-select").then((m) => m.SearchableSelect),
+  { ssr: false }
+);
 import { PALETTE_12, type Habit, type HabitCategory, type HabitCounter } from "@/lib/types";
 import { createHabit, updateHabit } from "@/actions/habits";
 import { Check, Plus, Trash2 } from "lucide-react";

@@ -24,7 +24,7 @@ export function AppShell({
         <AppNav name={name} onSignOut={() => signOut()} containerClass={containerClass} />
         <main
           id="main-content"
-          className={`mx-auto flex w-full flex-col gap-5 px-4 sm:px-6 py-6 transition-all duration-300 ${containerClass}`}
+          className={`mx-auto flex w-full flex-col gap-5 px-4 sm:px-6 py-6 ${containerClass}`}
         >
           {children}
         </main>

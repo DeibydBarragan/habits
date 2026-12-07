@@ -16,7 +16,6 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
   const sp = await searchParams;
   const initialDate = (sp?.fecha && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) && sp.fecha <= today) ? sp.fecha : today;
   const activeToday = habits.filter((h) => isHabitActiveOn(h, today));
-  const pendingToday = activeToday.filter((h) => !byHabit.get(h.id)?.get(today));
 
   return (
     <AppShell
@@ -24,10 +23,6 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
       name={profile?.name}
       className="max-w-xl md:max-w-4xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1536px]"
     >
-      <FadeIn>
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.today.title}</h1>
-        <p className="mt-1 text-sm text-muted">{pendingToday.length ? t.today.subtitle : t.today.allDone}</p>
-      </FadeIn>
       <FadeIn delay={0.05}>
         {habits.length === 0 ? (
           <div className="rounded-2xl border border-border bg-surface p-8 text-center">

@@ -2,24 +2,39 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Button, Card, Input, Label, Spinner, TextField, toast, useOverlayState } from "@heroui/react";
 import { Clock, Eye, Filter, FolderPlus, Layers, Pencil, Plus, Search, Workflow, X } from "lucide-react";
 import { useLang } from "@/components/language";
-import { GlassModal } from "@/components/glass-modal";
 import { CategoryIcon } from "@/components/category-icon";
-import { HabitForm } from "@/components/habit-form";
 import { IconPicker } from "@/components/icon-picker";
 import { ColorPicker } from "@/components/color-picker";
 import { DeleteModal } from "@/components/delete-modal";
 import { Stagger, StaggerItem, FadeIn } from "@/components/animated";
 import { StreakBadge } from "@/components/streak-badge";
-import { ChainPipelineModal } from "@/components/chain-pipeline-modal";
-import { ChainEditModal } from "@/components/chain-edit-modal";
 import { buildHabitChains, computeChainStats } from "@/lib/chains";
 import { toLocalISODate, type Habit, type HabitCategory, type HabitChain, type HabitLog } from "@/lib/types";
 import type { Streak } from "@/lib/streak";
 import { deleteHabit } from "@/actions/habits";
 import { createCategory, updateCategory, deleteCategory } from "@/actions/categories";
+
+// Modales y formularios pesados fuera del bundle inicial (solo se descargan al abrirse)
+const GlassModal = dynamic(
+  () => import("@/components/glass-modal").then((m) => m.GlassModal),
+  { ssr: false }
+);
+const HabitForm = dynamic(
+  () => import("@/components/habit-form").then((m) => m.HabitForm),
+  { ssr: false }
+);
+const ChainPipelineModal = dynamic(
+  () => import("@/components/chain-pipeline-modal").then((m) => m.ChainPipelineModal),
+  { ssr: false }
+);
+const ChainEditModal = dynamic(
+  () => import("@/components/chain-edit-modal").then((m) => m.ChainEditModal),
+  { ssr: false }
+);
 
 function formatChainTime(timeVal: string | null | undefined, t: ReturnType<typeof useLang>["t"]) {
   if (!timeVal) return null;
@@ -73,29 +88,35 @@ export function HabitsClient({
   const [editingChain, setEditingChain] = useState<HabitChain | null>(null);
   const [formKey, setFormKey] = useState(0);
 
-  // Search & Filter state
+  // Search & Filter state (input inmediato + query con debounce para no re-filtrar por tecla)
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [catFilter, setCatFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | "build" | "avoid">("all");
   const [timeFilter, setTimeFilter] = useState<string>("all");
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQuery(searchQuery), 150);
+    return () => clearTimeout(id);
+  }, [searchQuery]);
 
   // Build all habit chains
   const chains = useMemo(() => buildHabitChains(habits), [habits]);
 
   // Filtered habits
   const filteredHabits = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return habits.filter((h) => {
       if (q && !h.name.toLowerCase().includes(q)) return false;
       if (catFilter !== "all" && h.category_id !== catFilter) return false;
       if (typeFilter !== "all" && h.type !== typeFilter) return false;
       return true;
     });
-  }, [habits, searchQuery, catFilter, typeFilter]);
+  }, [habits, debouncedQuery, catFilter, typeFilter]);
 
   // Filtered chains
   const filteredChains = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return chains.filter((c) => {
       if (q) {
         const matchesName = c.name.toLowerCase().includes(q);
@@ -113,7 +134,15 @@ export function HabitsClient({
       }
       return true;
     });
-  }, [chains, searchQuery, timeFilter]);
+  }, [chains, debouncedQuery, timeFilter]);
+
+  // Paginación progresiva: evita montar 100+ tarjetas + Stagger de golpe en móvil
+  const [visibleHabits, setVisibleHabits] = useState(18);
+  const [visibleChains, setVisibleChains] = useState(12);
+  useEffect(() => {
+    setVisibleHabits(18);
+    setVisibleChains(12);
+  }, [debouncedQuery, catFilter, typeFilter, timeFilter, activeTab]);
 
   function openEdit(h: Habit) {
     setEditing(h);
@@ -325,11 +354,12 @@ export function HabitsClient({
                 </Card.Content>
               </Card>
             ) : (
-              <Stagger key={filteredHabits.map((h) => h.id).join(",")} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                {filteredHabits.map((h) => {
+              <>
+              <Stagger key={activeTab} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                {filteredHabits.slice(0, visibleHabits).map((h) => {
                   const cat = categories.find((c) => c.id === h.category_id);
                   return (
-                    <StaggerItem key={h.id} className="h-full">
+                    <StaggerItem key={h.id} className="h-full cv-auto">
                       <Card className="rounded-2xl bg-surface h-full border border-border/50 hover:border-border/80 transition-all">
                         <Card.Content className="p-4 flex flex-col justify-between h-full">
                           <div className="flex items-start gap-3">
@@ -377,6 +407,16 @@ export function HabitsClient({
                   );
                 })}
               </Stagger>
+              {filteredHabits.length > visibleHabits && (
+                <Button
+                  variant="secondary"
+                  className="self-center mt-1 rounded-xl"
+                  onPress={() => setVisibleHabits((v) => v + 18)}
+                >
+                  Mostrar más ({visibleHabits}/{filteredHabits.length})
+                </Button>
+              )}
+              </>
             )}
           </div>
 
@@ -432,14 +472,15 @@ export function HabitsClient({
               </Card.Content>
             </Card>
           ) : (
+            <>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredChains.map((chain) => {
+              {filteredChains.slice(0, visibleChains).map((chain) => {
                 const stats = computeChainStats(chain, logsByHabit, today);
 
                 return (
                   <Card
                     key={chain.id}
-                    className="rounded-2xl bg-surface border border-border/50 hover:border-accent/40 transition-all flex flex-col justify-between"
+                    className="rounded-2xl bg-surface border border-border/50 hover:border-accent/40 transition-all flex flex-col justify-between cv-auto"
                   >
                     <Card.Content className="p-5 flex flex-col gap-4">
                       {/* Card Header: Chain Name, Time Slot, and Edit action */}
@@ -521,6 +562,16 @@ export function HabitsClient({
                 );
               })}
             </div>
+            {filteredChains.length > visibleChains && (
+              <Button
+                variant="secondary"
+                className="self-center rounded-xl"
+                onPress={() => setVisibleChains((v) => v + 12)}
+              >
+                Mostrar más ({visibleChains}/{filteredChains.length})
+              </Button>
+            )}
+            </>
           )}
         </div>
       )}
@@ -552,71 +603,79 @@ export function HabitsClient({
       )}
 
       {/* Modal: New Habit */}
-      <GlassModal
-        state={createModal}
-        title={t.habit.new}
-        maxWidth="lg"
-      >
-        <HabitForm
-          key={formKey}
-          categories={categories}
-          habits={habits}
-          onDone={() => {
-            createModal.close();
-            setFormKey((k) => k + 1);
-          }}
-        />
-      </GlassModal>
-
-      {/* Modal: Edit Habit */}
-      <GlassModal
-        state={editModal}
-        title={t.habit.edit}
-        maxWidth="lg"
-      >
-        {editing && (
+      {createModal.isOpen && (
+        <GlassModal
+          state={createModal}
+          title={t.habit.new}
+          maxWidth="lg"
+        >
           <HabitForm
-            key={editing.id}
+            key={formKey}
             categories={categories}
             habits={habits}
-            initial={editing}
-            onDone={() => editModal.close()}
+            onDone={() => {
+              createModal.close();
+              setFormKey((k) => k + 1);
+            }}
           />
-        )}
-      </GlassModal>
+        </GlassModal>
+      )}
+
+      {/* Modal: Edit Habit */}
+      {editModal.isOpen && (
+        <GlassModal
+          state={editModal}
+          title={t.habit.edit}
+          maxWidth="lg"
+        >
+          {editing && (
+            <HabitForm
+              key={editing.id}
+              categories={categories}
+              habits={habits}
+              initial={editing}
+              onDone={() => editModal.close()}
+            />
+          )}
+        </GlassModal>
+      )}
 
       {/* Modal: New Category */}
-      <GlassModal
-        state={catCreateModal}
-        title={t.categories.new}
-        icon={<FolderPlus size={18} className="text-accent" />}
-        maxWidth="sm"
-      >
-        <CategoryCreateForm
-          key={formKey}
-          defaultColor={categories[0]?.color ?? "#64748B"}
-          onDone={() => {
-            catCreateModal.close();
-            setFormKey((k) => k + 1);
-          }}
-        />
-      </GlassModal>
+      {catCreateModal.isOpen && (
+        <GlassModal
+          state={catCreateModal}
+          title={t.categories.new}
+          icon={<FolderPlus size={18} className="text-accent" />}
+          maxWidth="sm"
+        >
+          <CategoryCreateForm
+            key={formKey}
+            defaultColor={categories[0]?.color ?? "#64748B"}
+            onDone={() => {
+              catCreateModal.close();
+              setFormKey((k) => k + 1);
+            }}
+          />
+        </GlassModal>
+      )}
 
       {/* Modal: Edit Category */}
-      <GlassModal
-        state={catEditModal}
-        title={`${t.categories.edit} “${editingCat?.name}”`}
-        icon={<Pencil size={18} className="text-accent" />}
-        maxWidth="sm"
-      >
-        {editingCat && (
-          <CategoryEditForm
-            key={editingCat.id}
-            category={editingCat}
-            onDone={() => catEditModal.close()}
-          />
-        )}
-      </GlassModal>
+      {catEditModal.isOpen && (
+        <GlassModal
+          state={catEditModal}
+          title={`${t.categories.edit} “${editingCat?.name}”`}
+          icon={<Pencil size={18} className="text-accent" />}
+          maxWidth="sm"
+        >
+          {editingCat && (
+            <CategoryEditForm
+              key={editingCat.id}
+              category={editingCat}
+              onDone={() => catEditModal.close()}
+            />
+          )}
+        </GlassModal>
+      )}
     </div>
   );
 }

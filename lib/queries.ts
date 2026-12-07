@@ -12,10 +12,21 @@ export async function getUserAndProfile() {
 export async function getHabitsData() {
   const { supabase, user } = await getUserAndProfile();
   if (!user) return { user: null, habits: [], categories: [], logs: [], byHabit: new Map() };
+  // Ventana de 180 días: cubre rachas actuales, rate 30d y calendario mensual
+  // sin arrastrar años de historial en cada navegación móvil (antes: 2000 rows sin filtro).
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 180);
+  const cutoffISO = cutoff.toISOString().slice(0, 10);
   const [{ data: habits }, { data: categories }, { data: logs }] = await Promise.all([
     supabase.from("habits").select("*").eq("user_id", user.id).eq("archived", false).order("created_at"),
     supabase.from("habit_categories").select("*").eq("user_id", user.id).order("name"),
-    supabase.from("habit_logs").select("*").eq("user_id", user.id).order("date", { ascending: false }).limit(2000),
+    supabase
+      .from("habit_logs")
+      .select("id,user_id,habit_id,date,status,count,counts")
+      .eq("user_id", user.id)
+      .gte("date", cutoffISO)
+      .order("date", { ascending: false })
+      .limit(1500),
   ]);
   const byHabit = new Map<string, Map<string, HabitLog>>();
   for (const l of (logs ?? []) as HabitLog[]) {

@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { animate, motion, useMotionValue, useTransform } from "framer-motion";
-import { Button, Card, Modal, ProgressBar, Spinner, toast, useOverlayState } from "@heroui/react";
-import { ArrowRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, LayoutList, Minus, Plus, RotateCcw, Workflow, X } from "lucide-react";
+import { Button, Modal, toast, useOverlayState } from "@heroui/react";
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, SkipForward } from "lucide-react";
 import { useLang } from "@/components/language";
 import { CategoryIcon } from "@/components/category-icon";
-import { TodayChainView } from "@/components/today-chain-view";
+import { TodayHome } from "@/components/today-home";
 import { AppTooltip } from "@/components/app-tooltip";
 import { type Habit, type HabitCategory, type HabitLog, isHabitActiveOn, shiftDate, toLocalISODate } from "@/lib/types";
-import { saveLog, bumpCount, clearLog } from "@/actions/logs";
+import { saveLog, bumpCount, clearLog, restoreLog } from "@/actions/logs";
+import { buildHabitChains } from "@/lib/chains";
 
 type Props = {
   habits?: Habit[];
@@ -21,6 +22,26 @@ type Props = {
   initialDate?: string | null;
   startId?: string | null;
 };
+
+const EMPTY_HABITS: Habit[] = [];
+const CHAIN_ORDER_KEY = "habits:chain-order";
+
+function getChainOrderSnapshot() {
+  try {
+    return localStorage.getItem(CHAIN_ORDER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function subscribeToChainOrder(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener("habits-chain-order", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("habits-chain-order", callback);
+  };
+}
 
 export function getEffectiveNextActiveHabit(
   habit: Habit,
@@ -44,22 +65,7 @@ export function getEffectiveNextActiveHabit(
   return undefined;
 }
 
-function getSavedViewMode(): "list" | "chain" {
-  if (typeof window === "undefined") return "list";
-  try {
-    const saved = localStorage.getItem("today_view_mode");
-    return saved === "chain" ? "chain" : "list";
-  } catch {
-    return "list";
-  }
-}
-
-function subscribeToViewMode(callback: () => void) {
-  window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
-}
-
-function formatDisplayDate(dateISO: string, todayISO: string, lang: string, t: any): string {
+function formatDisplayDate(dateISO: string, todayISO: string, lang: string, t: ReturnType<typeof useLang>["t"]): string {
   if (!dateISO) return "";
   const d = new Date(dateISO + "T12:00:00");
   const locale = lang === "es" ? "es-ES" : "en-US";
@@ -101,6 +107,21 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
   const { lang, t } = useLang();
   const router = useRouter();
   const state = useOverlayState({ defaultOpen: !!startId });
+  const chainOrderSnapshot = useSyncExternalStore(subscribeToChainOrder, getChainOrderSnapshot, () => "");
+
+  // Revalidación de fondo con debounce: confirma optimista al instante y
+  // sincroniza con servidor 8s después del último tap (evita refetch de
+  // 180 días + re-render completo por cada guardado en móvil).
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => router.refresh(), 8000);
+  }, [router]);
+  useEffect(() => {
+    return () => {
+      if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    };
+  }, []);
 
   const [today, setToday] = useState(initialToday);
 
@@ -135,11 +156,28 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
   }, [today, initialToday]);
 
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const [queue, setQueue] = useState<string[]>(() => (startId ? [startId] : []));
+  const [visitedIds, setVisitedIds] = useState<string[]>(() => (startId ? [startId] : []));
+  const [savingHabitIds, setSavingHabitIds] = useState<Set<string>>(new Set());
+  const [optimisticLogs, setOptimisticLogs] = useState<Map<string, HabitLog | null>>(new Map());
+  const [customCounts, setCustomCounts] = useState<Record<string, number>>({});
+  const [customSubCounts, setCustomSubCounts] = useState<Record<string, Record<string, number>>>({});
+  const [runnerSequence, setRunnerSequence] = useState<string[]>([]);
+  const [completedChainName, setCompletedChainName] = useState<string | null>(null);
+  const [autoExpandChainId, setAutoExpandChainId] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<{
+    habitId: string;
+    previous: Pick<HabitLog, "status" | "count" | "counts"> | null;
+  } | null>(null);
 
   const handleSelectDate = useCallback((newDate: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return;
     if (newDate > today) return;
     setSelectedDate(newDate);
+    setCustomCounts({});
+    setCustomSubCounts({});
+    setOptimisticLogs(new Map());
+    setLastAction(null);
     const url = newDate === today ? "/hoy" : `/hoy?fecha=${newDate}`;
     window.history.replaceState(null, "", url);
   }, [today]);
@@ -160,9 +198,9 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
 
   const openDatePicker = useCallback(() => {
     if (dateInputRef.current) {
-      if (typeof (dateInputRef.current as any).showPicker === "function") {
+      if ("showPicker" in dateInputRef.current && typeof dateInputRef.current.showPicker === "function") {
         try {
-          (dateInputRef.current as any).showPicker();
+          dateInputRef.current.showPicker();
           return;
         } catch {
           // fallback
@@ -173,33 +211,7 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
     }
   }, []);
 
-  const [queue, setQueue] = useState<string[]>(() => (startId ? [startId] : []));
-  const [visitedIds, setVisitedIds] = useState<string[]>(() => (startId ? [startId] : []));
-  const [savingHabitIds, setSavingHabitIds] = useState<Set<string>>(new Set());
-  const [optimisticLogs, setOptimisticLogs] = useState<Map<string, HabitLog | null>>(new Map());
-  const [customCounts, setCustomCounts] = useState<Record<string, number>>({});
-  const [customSubCounts, setCustomSubCounts] = useState<Record<string, Record<string, number>>>({});
-
-  // Reset local interactive inputs when switching dates
-  useEffect(() => {
-    setCustomCounts({});
-    setCustomSubCounts({});
-    setOptimisticLogs(new Map());
-  }, [selectedDate]);
-
-  const storedMode = useSyncExternalStore(subscribeToViewMode, getSavedViewMode, () => "list");
-  const [localMode, setLocalMode] = useState<"list" | "chain" | null>(null);
-  const viewMode = localMode ?? storedMode;
-
-  const changeViewMode = useCallback((mode: "list" | "chain") => {
-    setLocalMode(mode);
-    try {
-      localStorage.setItem("today_view_mode", mode);
-    } catch {
-      // ignore
-    }
-  }, []);
-
+  // Paginación progresiva de la lista Hoy (30 iniciales; cadenas usan su propio colapso)
   const savingHabitIdsRef = useRef(savingHabitIds);
   useEffect(() => {
     savingHabitIdsRef.current = savingHabitIds;
@@ -229,7 +241,7 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
   const bgY2 = useTransform(bgDragX, [-240, 0, 240], [10, 20, 10]);
   const bgOpacity2 = useTransform(bgDragX, [-240, 0, 240], [0.85, 0.55, 0.85]);
 
-  const fullHabitsList = allHabits ?? habits ?? [];
+  const fullHabitsList = allHabits ?? habits ?? EMPTY_HABITS;
   const allById = useMemo(() => new Map(fullHabitsList.map((h) => [h.id, h])), [fullHabitsList]);
 
   // Active habits for the currently selected date (schedule active or logged on that date)
@@ -264,13 +276,77 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
     }).length;
   }, [activeHabits, optimisticLogs, logsByHabit, selectedDate]);
 
+  const todayChains = useMemo(() => buildHabitChains(fullHabitsList).map((chain) => ({
+    ...chain,
+    habits: chain.habits.filter((habit) => activeIds.has(habit.id)),
+  })).filter((chain) => chain.habits.length > 1), [fullHabitsList, activeIds]);
+
+  const chainProgress = useMemo(() => {
+    const order = (() => {
+      try {
+        const parsed = JSON.parse(chainOrderSnapshot);
+        return Array.isArray(parsed) ? parsed as string[] : [];
+      } catch {
+        return [];
+      }
+    })();
+    return todayChains.map((chain) => {
+    const done = chain.habits.filter((habit) => {
+      const log = optimisticLogs.has(habit.id) ? optimisticLogs.get(habit.id) : logsByHabit.get(habit.id)?.get(selectedDate);
+      if (!log || log.status !== "done") return false;
+      if (habit.counters?.length) return habit.counters.every((counter) => {
+        const value = log.counts?.[counter.id] ?? 0;
+        return habit.type === "avoid" ? value <= counter.target_count : value >= counter.target_count;
+      });
+      return true;
+    }).length;
+    return { ...chain, done, next: chain.habits.find((habit) => {
+      const log = optimisticLogs.has(habit.id) ? optimisticLogs.get(habit.id) : logsByHabit.get(habit.id)?.get(selectedDate);
+      if (!log || log.status !== "done") return true;
+      return habit.counters?.some((counter) => {
+        const value = log.counts?.[counter.id] ?? 0;
+        return habit.type === "avoid" ? value > counter.target_count : value < counter.target_count;
+      }) ?? false;
+    }) };
+    }).sort((a, b) => {
+      if (order.length) {
+        const aIndex = order.indexOf(a.id);
+        const bIndex = order.indexOf(b.id);
+        if (aIndex !== bIndex) return (aIndex < 0 ? Number.MAX_SAFE_INTEGER : aIndex) - (bIndex < 0 ? Number.MAX_SAFE_INTEGER : bIndex);
+      }
+      if (!!a.time !== !!b.time) return a.time ? -1 : 1;
+      return (a.time ?? "").localeCompare(b.time ?? "");
+    });
+  }, [todayChains, optimisticLogs, logsByHabit, selectedDate, chainOrderSnapshot]);
+
+  const featuredChain = chainProgress[0];
+
+  const moveChain = useCallback((chainId: string, targetChainId: string) => {
+    const ids = chainProgress.map((chain) => chain.id);
+    const currentIndex = ids.indexOf(chainId);
+    const targetIndex = ids.indexOf(targetChainId);
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex === currentIndex) return;
+    ids.splice(currentIndex, 1);
+    ids.splice(targetIndex, 0, chainId);
+    try {
+      localStorage.setItem(CHAIN_ORDER_KEY, JSON.stringify(ids));
+      window.dispatchEvent(new Event("habits-chain-order"));
+    } catch {
+      toast.danger(t.errors.saveFail);
+    }
+  }, [chainProgress, t]);
+
   const openChain = useCallback((firstId: string) => {
     if (savingHabitIds.has(firstId)) return;
     bgDragX.set(0);
+    setCompletedChainName(null);
     setVisitedIds([firstId]);
     setQueue([firstId]);
+    const chain = todayChains.find((item) => item.habits.some((habit) => habit.id === firstId));
+    const startIndex = chain?.habits.findIndex((habit) => habit.id === firstId) ?? 0;
+    setRunnerSequence(chain ? chain.habits.slice(startIndex).map((habit) => habit.id) : [firstId]);
     state.open();
-  }, [state, bgDragX, savingHabitIds]);
+  }, [state, bgDragX, savingHabitIds, todayChains]);
 
   const currentId = queue[0];
   const current = currentId ? byId.get(currentId) : undefined;
@@ -281,6 +357,13 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
     if (!current) return { nextHabit: undefined, nextNextHabit: undefined };
 
     const getNextAfter = (fromHabit: Habit, excludeIds: string[]): Habit | undefined => {
+      const sequenceIndex = runnerSequence.indexOf(fromHabit.id);
+      if (sequenceIndex !== -1) {
+        for (const id of runnerSequence.slice(sequenceIndex + 1)) {
+          if (!excludeIds.includes(id)) return byId.get(id);
+        }
+        return undefined;
+      }
       // 1. Explicit chained next active habit (skipping any inactive habits in between)
       const nextActive = getEffectiveNextActiveHabit(fromHabit, activeIds, allById);
       if (nextActive && !excludeIds.includes(nextActive.id)) {
@@ -304,10 +387,8 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
     const next2 = next1 ? getNextAfter(next1, [...visitedIds, next1.id]) : undefined;
 
     return { nextHabit: next1, nextNextHabit: next2 };
-  }, [current, visitedIds, activeHabits, activeIds, allById]);
+  }, [current, visitedIds, activeHabits, activeIds, allById, runnerSequence, byId]);
 
-  const nextCat = nextHabit ? categories.find((c) => c.id === nextHabit.category_id) : undefined;
-  const nextNextCat = nextNextHabit ? categories.find((c) => c.id === nextNextHabit.category_id) : undefined;
 
   const currentOptLog = current
     ? (optimisticLogs.has(current.id)
@@ -327,6 +408,9 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
     setSavingHabitIds((prev) => new Set(prev).add(habitId));
 
     const targetHabit = byId.get(habitId) || allById.get(habitId);
+    const before = optimisticLogs.has(habitId)
+      ? optimisticLogs.get(habitId)
+      : logsByHabit.get(habitId)?.get(selectedDate);
     let effectiveCounts = counts;
     if (!effectiveCounts && targetHabit?.counters && targetHabit.counters.length > 0) {
       effectiveCounts = {};
@@ -365,9 +449,29 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
           next.delete(habitId);
           return next;
         });
+        return false;
+      } else if (targetHabit && res && typeof res === "object" && "status" in res) {
+        // Confirma optimista con valor autoritativo del servidor (sin refresh inmediato)
+        const r = res as { status?: "done" | "missed"; count?: number | null; counts?: Record<string, number> | null };
+        setOptimisticLogs((prev) => {
+          const prevEntry = prev.get(habitId);
+          if (!prevEntry) return prev;
+          const next = new Map(prev);
+          next.set(habitId, {
+            ...prevEntry,
+            status: r.status ?? prevEntry.status,
+            count: r.count ?? prevEntry.count,
+            counts: (r.counts as Record<string, number>) ?? prevEntry.counts,
+          });
+          return next;
+        });
+        setLastAction({ habitId, previous: before ? { status: before.status, count: before.count, counts: before.counts ?? {} } : null });
+        scheduleRefresh();
       } else {
-        router.refresh();
+        setLastAction({ habitId, previous: before ? { status: before.status, count: before.count, counts: before.counts ?? {} } : null });
+        scheduleRefresh();
       }
+      return true;
     } catch {
       toast.danger(t.errors.saveFail);
       setOptimisticLogs((prev) => {
@@ -375,6 +479,7 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
         next.delete(habitId);
         return next;
       });
+      return false;
     } finally {
       setSavingHabitIds((prev) => {
         const next = new Set(prev);
@@ -382,18 +487,23 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
         return next;
       });
     }
-  }, [byId, allById, selectedDate, t, router]);
+  }, [byId, allById, selectedDate, logsByHabit, optimisticLogs, t, scheduleRefresh]);
 
   // Coordinated fluid dismissal for the 3-card stack
   const handleStartDismiss = useCallback((status: "done" | "missed", count?: number) => {
     if (!current) return;
-    performSave(current.id, status, count);
+    const completedChain = status === "done" && !nextHabit && runnerSequence.length > 1
+      ? todayChains.find((item) => item.habits.some((habit) => habit.id === current.id))
+      : undefined;
+    void performSave(current.id, status, count).then((saved) => {
+      if (saved && completedChain) setCompletedChainName(completedChain.name);
+    });
     const targetBg = status === "done" ? 240 : -240;
     animate(bgDragX, targetBg, {
       duration: 0.22,
       ease: [0.16, 1, 0.3, 1],
     });
-  }, [current, performSave, bgDragX]);
+  }, [current, nextHabit, runnerSequence, todayChains, performSave, bgDragX]);
 
   const handleDismissComplete = useCallback(() => {
     bgDragX.set(0);
@@ -401,12 +511,38 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
       setVisitedIds((prev) => [...prev, nextHabit.id]);
       setQueue([nextHabit.id]);
     } else {
-      setQueue([]);
-      state.close();
+      const completedChain = chainProgress.find((chain) => runnerSequence.some((id) => chain.habits.some((habit) => habit.id === id)));
+      const completedIndex = completedChain ? chainProgress.findIndex((chain) => chain.id === completedChain.id) : -1;
+      const orderedNextChains = completedIndex < 0
+        ? []
+        : [...chainProgress.slice(completedIndex + 1), ...chainProgress.slice(0, completedIndex)];
+      const nextChain = orderedNextChains.find((chain) => chain.next);
+      if (nextChain?.next) {
+        const firstId = nextChain.next.id;
+        const startIndex = nextChain.habits.findIndex((habit) => habit.id === firstId);
+        setVisitedIds([firstId]);
+        setQueue([firstId]);
+        setRunnerSequence(nextChain.habits.slice(startIndex).map((habit) => habit.id));
+        setAutoExpandChainId(nextChain.id);
+      } else {
+        setQueue([]);
+        state.close();
+      }
     }
-  }, [nextHabit, state, bgDragX]);
+  }, [nextHabit, state, bgDragX, chainProgress, runnerSequence]);
+
+  const skipCurrentHabit = useCallback(async () => {
+    if (!current || !nextHabit || savingHabitIds.has(current.id)) return;
+    const saved = await performSave(current.id, "missed", localCount);
+    if (!saved) return;
+    setVisitedIds((prev) => [...prev, nextHabit.id]);
+    setQueue([nextHabit.id]);
+  }, [current, nextHabit, savingHabitIds, performSave, localCount]);
 
   const unmark = useCallback(async (habitId: string) => {
+    const before = optimisticLogs.has(habitId)
+      ? optimisticLogs.get(habitId)
+      : logsByHabit.get(habitId)?.get(selectedDate);
     setSavingHabitIds((prev) => new Set(prev).add(habitId));
     setOptimisticLogs((prev) => {
       const next = new Map(prev);
@@ -424,8 +560,19 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
       return next;
     });
     try {
-      await clearLog(habitId, selectedDate);
-      router.refresh();
+      const res = await clearLog(habitId, selectedDate);
+      if ((res as { error?: string })?.error) {
+        toast.danger(t.errors.saveFail);
+        setOptimisticLogs((prev) => {
+          const next = new Map(prev);
+          next.delete(habitId);
+          return next;
+        });
+      } else {
+        setLastAction({ habitId, previous: before ? { status: before.status, count: before.count, counts: before.counts ?? {} } : null });
+        // Mantiene el null optimista (desmarcado) y sincroniza en fondo
+        scheduleRefresh();
+      }
     } catch {
       toast.danger(t.errors.saveFail);
       setOptimisticLogs((prev) => {
@@ -440,15 +587,16 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
         return next;
       });
     }
-  }, [selectedDate, router, t]);
+  }, [selectedDate, logsByHabit, optimisticLogs, t, scheduleRefresh]);
 
   const bumpHabit = useCallback(async (target: Habit, d: number, counterId?: string) => {
     const currentOpt = optimisticLogs.has(target.id)
       ? optimisticLogs.get(target.id)
       : logsByHabit.get(target.id)?.get(selectedDate);
+    const before = currentOpt ? { status: currentOpt.status, count: currentOpt.count, counts: currentOpt.counts ?? {} } : null;
 
     let nextCount: number;
-    let nextSubCounts: Record<string, number> = { ...(currentOpt?.counts ?? customSubCounts[target.id] ?? {}) };
+    const nextSubCounts: Record<string, number> = { ...(currentOpt?.counts ?? customSubCounts[target.id] ?? {}) };
 
     if (counterId) {
       const prevSub = nextSubCounts[counterId] ?? 0;
@@ -493,8 +641,31 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
     });
 
     try {
-      await bumpCount(target.id, selectedDate, d, counterId);
-      router.refresh();
+      const res = await bumpCount(target.id, selectedDate, d, counterId);
+      if ((res as { error?: string })?.error) {
+        toast.danger(t.errors.saveFail);
+      } else if (res && typeof res === "object" && "count" in res) {
+        setLastAction({ habitId: target.id, previous: before });
+        const r = res as { status?: "done" | "missed"; count?: number | null; counts?: Record<string, number> | null };
+        setOptimisticLogs((prev) => {
+          const prevEntry = prev.get(target.id);
+          if (!prevEntry) return prev;
+          const next = new Map(prev);
+          next.set(target.id, {
+            ...prevEntry,
+            status: r.status ?? prevEntry.status,
+            count: r.count ?? prevEntry.count,
+            counts: (r.counts as Record<string, number>) ?? prevEntry.counts,
+          });
+          return next;
+        });
+        setCustomCounts((prev) => ({ ...prev, [target.id]: (r.count as number) ?? nextCount }));
+        if (r.counts) setCustomSubCounts((prev) => ({ ...prev, [target.id]: r.counts as Record<string, number> }));
+        scheduleRefresh();
+      } else {
+        setLastAction({ habitId: target.id, previous: before });
+        scheduleRefresh();
+      }
     } catch {
       toast.danger(t.errors.saveFail);
     } finally {
@@ -504,7 +675,41 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
         return next;
       });
     }
-  }, [optimisticLogs, logsByHabit, selectedDate, customCounts, customSubCounts, router, t]);
+  }, [optimisticLogs, logsByHabit, selectedDate, customCounts, customSubCounts, t, scheduleRefresh]);
+
+  const undoLastAction = useCallback(async () => {
+    if (!lastAction || savingHabitIds.has(lastAction.habitId)) return;
+    const { habitId, previous } = lastAction;
+    setSavingHabitIds((items) => new Set(items).add(habitId));
+    setOptimisticLogs((items) => new Map(items).set(habitId, previous
+      ? { id: `undo-${Date.now()}`, user_id: allById.get(habitId)?.user_id ?? "", habit_id: habitId, date: selectedDate, ...previous }
+      : null));
+    try {
+      const result = await restoreLog(habitId, selectedDate, previous ? { ...previous, counts: previous.counts ?? {} } : null);
+      if (result.error) {
+        toast.danger(t.errors.saveFail);
+        setOptimisticLogs((items) => { const next = new Map(items); next.delete(habitId); return next; });
+      } else {
+        setLastAction(null);
+        setCustomCounts((items) => {
+          const next = { ...items };
+          if (previous?.count == null) delete next[habitId]; else next[habitId] = previous.count;
+          return next;
+        });
+        setCustomSubCounts((items) => {
+          const next = { ...items };
+          if (!previous?.counts) delete next[habitId]; else next[habitId] = previous.counts;
+          return next;
+        });
+        scheduleRefresh();
+      }
+    } catch {
+      toast.danger(t.errors.saveFail);
+      setOptimisticLogs((items) => { const next = new Map(items); next.delete(habitId); return next; });
+    } finally {
+      setSavingHabitIds((items) => { const next = new Set(items); next.delete(habitId); return next; });
+    }
+  }, [lastAction, savingHabitIds, allById, selectedDate, t, scheduleRefresh]);
 
   const bump = useCallback(async (d: number, counterId?: string) => {
     if (!current) return;
@@ -521,9 +726,9 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
   return (
     <>
       {/* Top Bar: Date Navigator + Actions */}
-      <div className={`flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-3 w-full ${viewMode === "list" ? "max-w-xl mx-auto" : ""}`}>
+      <div className="flex items-center justify-end gap-3">
         {/* Date Navigator Pill */}
-        <div className="flex items-center gap-1 bg-surface/60 dark:bg-zinc-900/60 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-2xl p-1 shadow-xs">
+        <div className="flex items-center gap-1 rounded-xl bg-surface px-1">
           {/* Prev day */}
           <AppTooltip content={t.today.prevDay}>
             <Button
@@ -543,7 +748,7 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
             <button
               type="button"
               onClick={openDatePicker}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 dark:hover:bg-white/5 transition-colors cursor-pointer select-none text-left"
+              className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-medium hover:bg-default transition-colors cursor-pointer select-none text-left"
               aria-label={t.today.pickDate}
             >
               <Calendar size={15} className={selectedDate === today ? "text-accent" : "text-amber-500"} />
@@ -586,7 +791,7 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
           </AppTooltip>
         </div>
 
-        {/* Right side: Quick "Back to Today" (if past date) + View Mode Buttons */}
+        {/* Back to today */}
         <div className="flex items-center justify-between sm:justify-end gap-2">
           {selectedDate !== today && (
             <Button
@@ -600,222 +805,26 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
             </Button>
           )}
 
-          <div className="flex gap-1 bg-surface/60 dark:bg-zinc-900/60 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-2xl p-1 shadow-xs" role="group" aria-label="view">
-            <AppTooltip content={t.views.list}>
-              <Button
-                isIconOnly
-                size="sm"
-                variant={viewMode === "list" ? "primary" : "ghost"}
-                className={`h-8 w-8 rounded-xl ${viewMode === "list" ? "" : "text-muted hover:text-foreground"}`}
-                aria-label={t.views.list}
-                onPress={() => changeViewMode("list")}
-              >
-                <LayoutList size={16} />
-              </Button>
-            </AppTooltip>
-
-            <AppTooltip content={t.views.chain}>
-              <Button
-                isIconOnly
-                size="sm"
-                variant={viewMode === "chain" ? "primary" : "ghost"}
-                className={`h-8 w-8 rounded-xl ${viewMode === "chain" ? "" : "text-muted hover:text-foreground"}`}
-                aria-label={t.views.chain}
-                onPress={() => changeViewMode("chain")}
-              >
-                <Workflow size={16} />
-              </Button>
-            </AppTooltip>
-          </div>
         </div>
       </div>
 
       {/* Notice Banner when viewing a past date */}
-      {selectedDate !== today && (
-        <div className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-950 dark:text-amber-200 mb-3 w-full shadow-xs ${viewMode === "list" ? "max-w-xl mx-auto" : ""}`}>
-          <div className="flex items-center gap-2 min-w-0">
-            <Calendar size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
-            <span className="truncate">
-              {t.today.viewingPast} <strong className="font-semibold">{formatDisplayDate(selectedDate, today, lang, t)}</strong>
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-900 dark:text-amber-200 tabular-nums">
-              {completedCount}/{activeHabits.length}
-            </span>
-          </div>
-        </div>
-      )}
+      {selectedDate !== today && <div className="flex items-center justify-between rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"><span>{t.today.viewingPast} {formatDisplayDate(selectedDate, today, lang, t)}</span><Button size="sm" variant="secondary" onPress={() => handleSelectDate(today)}>{t.today.goToToday}</Button></div>}
 
       {/* Habits View: List or Chain */}
-      {viewMode === "list" ? (
-        <div className="flex flex-col gap-2 max-w-xl w-full mx-auto">
-          {activeHabits.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-surface/50 p-8 text-center w-full">
-              <p className="text-3xl" aria-hidden>🗓️</p>
-              <p className="mt-2 font-medium">{selectedDate === today ? t.today.emptyTitle : t.today.emptyDayTitle}</p>
-              <p className="mt-1 text-sm text-muted">{selectedDate === today ? t.today.emptySub : t.today.emptyDaySub}</p>
-              {selectedDate !== today && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="mt-4"
-                  onPress={() => handleSelectDate(today)}
-                >
-                  {t.today.goToToday}
-                </Button>
-              )}
-            </div>
-          ) : (
-            activeHabits.map((h) => {
-              const isSaving = savingHabitIds.has(h.id);
-              const log = optimisticLogs.has(h.id)
-                ? (optimisticLogs.get(h.id) ?? undefined)
-                : logsByHabit.get(h.id)?.get(selectedDate);
-              const c = categories.find((x) => x.id === h.category_id);
-              const currentCount = log?.count ?? 0;
-              const pct = Math.min(100, (currentCount / (h.target_count ?? 1)) * 100);
-
-              return (
-                <div
-                  key={h.id}
-                  className={`rounded-2xl bg-surface relative group overflow-hidden border transition-all ${
-                    isSaving
-                      ? "border-accent/40 shadow-xs pointer-events-none opacity-60 select-none cursor-not-allowed"
-                      : "border-transparent dark:border-border/10 hover:border-border/40 cursor-pointer"
-                  }`}
-                  onClick={() => {
-                    if (!isSaving) openChain(h.id);
-                  }}
-                  aria-disabled={isSaving}
-                >
-                  <Card.Content className="p-4 pointer-events-none">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
-                        style={{ backgroundColor: h.color + "40", color: h.color }}
-                      >
-                        <CategoryIcon icon={c?.icon ?? "other"} size={19} />
-                      </span>
-
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-medium">{h.name}</p>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-xs tabular-nums" aria-live="polite">
-                          {isSaving ? (
-                            <span className="inline-flex items-center gap-1.5 font-medium text-accent">
-                              <Spinner size="sm" color="accent" className="w-3 h-3" />
-                              <span>{t.habit.saving}</span>
-                            </span>
-                          ) : log?.status === "done" ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-success">
-                              <Check size={13} strokeWidth={2.5} />
-                              {h.tracking_mode === "count"
-                                ? h.counters && h.counters.length > 0
-                                  ? h.counters.map((cnt) => `${log.count != null ? (log.counts?.[cnt.id] ?? 0) : 0}/${cnt.target_count} ${cnt.name}`).join(" · ")
-                                  : `${log.count ?? 0} ${t.habit.of} ${h.target_count} ${h.unit ?? ""}`
-                                : h.type === "avoid" ? t.habit.clean : t.today.done}
-                            </span>
-                          ) : log?.status === "missed" ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-danger">
-                              <X size={13} strokeWidth={2.5} />
-                              {h.type === "avoid" ? t.habit.relapsed : t.today.missed}
-                            </span>
-                          ) : (
-                            <span className="text-muted">
-                              {h.tracking_mode === "count"
-                                ? h.counters && h.counters.length > 0
-                                  ? h.counters.map((cnt) => `0/${cnt.target_count} ${cnt.name}`).join(" · ")
-                                  : `0 ${t.habit.of} ${h.target_count} ${h.unit ?? ""}`
-                                : t.habit.pendingToday}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-
-                      {/* Actions or Spinner */}
-                      <div className="flex items-center gap-1 pointer-events-auto">
-                        {isSaving ? (
-                          <div className="flex items-center justify-center h-8 w-8 text-accent">
-                            <Spinner size="sm" color="accent" />
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-success hover:bg-success/10"
-                              aria-label={t.habit.completeGoal}
-                              onPress={() => markHabit(h, "done")}
-                              isDisabled={isSaving}
-                            >
-                              <Check size={16} strokeWidth={2.5} />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-danger hover:bg-danger/10"
-                              aria-label={t.habit.failed}
-                              onPress={() => markHabit(h, "missed", log?.count ?? 0)}
-                              isDisabled={isSaving}
-                            >
-                              <X size={16} strokeWidth={2.5} />
-                            </Button>
-                            {log && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label={t.reports.clear}
-                                onPress={() => unmark(h.id)}
-                                isDisabled={isSaving}
-                              >
-                                <RotateCcw size={15} />
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {h.tracking_mode === "count" && (
-                      <ProgressBar value={pct} className="mt-3">
-                        <ProgressBar.Track>
-                          <ProgressBar.Fill style={{ background: h.color, width: `${pct}%` }} />
-                        </ProgressBar.Track>
-                      </ProgressBar>
-                    )}
-                  </Card.Content>
-                </div>
-              );
-            })
-          )}
-        </div>
-      ) : (
-        <TodayChainView
-          habits={activeHabits}
-          allHabits={fullHabitsList}
-          categories={categories}
-          logsByHabit={logsByHabit}
-          optimisticLogs={optimisticLogs}
-          savingHabitIds={savingHabitIds}
-          today={today}
-          selectedDate={selectedDate}
-          onMark={markHabit}
-          onUnmark={unmark}
-          onBump={bumpHabit}
-          onOpenRunner={openChain}
-        />
-      )}
+      <TodayHome habits={activeHabits} chains={chainProgress} featuredChain={featuredChain} autoExpandChainId={autoExpandChainId} completedCount={completedCount} selectedDate={selectedDate} today={today} lang={lang} t={t} getLog={(id) => optimisticLogs.has(id) ? optimisticLogs.get(id) ?? undefined : logsByHabit.get(id)?.get(selectedDate)} isSaving={(id) => savingHabitIds.has(id)} onOpenChain={openChain} onMoveChain={moveChain} onMarkDone={(habit) => markHabit(habit, "done")} onBump={(habit) => bumpHabit(habit, 1)} onUnmark={unmark} canUndo={!!lastAction && selectedDate === today} onUndo={undoLastAction} />
+      {completedChainName && <p key={completedChainName} className="mx-auto w-full max-w-2xl rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success" role="status">{completedChainName} · {t.views.chainCompleted}</p>}
 
       {/* Fluid Flashcard Modal */}
       <Modal state={state}>
         <Modal.Backdrop
           isDismissable={true}
-          className="glass-backdrop overflow-x-hidden p-4 flex items-center justify-center transition-opacity duration-200"
+          className="glass-backdrop habit-deck-backdrop overflow-x-hidden p-4 flex items-center justify-center"
         >
           <Modal.Container
             placement="center"
             scroll="outside"
-            className="w-full max-w-sm sm:max-w-md mx-auto !overflow-visible p-0"
+            className="habit-deck-container w-full max-w-sm sm:max-w-md mx-auto !overflow-visible p-0"
           >
             <Modal.Dialog
               className="bg-transparent w-full max-w-sm sm:max-w-md mx-auto p-0 !overflow-visible border-none shadow-none ring-0 outline-none"
@@ -825,20 +834,21 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
                   {/* Card Stack container with CSS Grid locked alignment */}
                   <div
                     className="w-full relative !overflow-visible grid grid-cols-1 grid-rows-1 place-items-center"
-                    style={{ perspective: 1200, overflow: "visible" }}
+                    style={{ overflow: "visible" }}
                   >
                     {/* 2nd Background Card (index 2, deepest in stack) */}
                     {nextNextHabit && (
                       <motion.div
                         key={`bg2-${nextNextHabit.id}`}
-                        className="col-start-1 row-start-1 w-full pointer-events-none select-none z-0"
+                        className="absolute inset-0 pointer-events-none select-none z-0" aria-hidden="true"
                         style={{
                           scale: bgScale2,
                           y: bgY2,
                           opacity: bgOpacity2,
+                          zIndex: 1,
                         }}
                       >
-                        <SwipeCardStatic habit={nextNextHabit} cat={nextNextCat} />
+                        <SwipeCardStatic />
                       </motion.div>
                     )}
 
@@ -846,19 +856,20 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
                     {nextHabit && (
                       <motion.div
                         key={`bg1-${nextHabit.id}`}
-                        className="col-start-1 row-start-1 w-full pointer-events-none select-none z-10"
+                        className="absolute inset-0 pointer-events-none select-none z-10" aria-hidden="true"
                         style={{
                           scale: bgScale1,
                           y: bgY1,
                           opacity: bgOpacity1,
+                          zIndex: 2,
                         }}
                       >
-                        <SwipeCardStatic habit={nextHabit} cat={nextCat} />
+                        <SwipeCardStatic />
                       </motion.div>
                     )}
 
                     {/* Active Top Card (index 0, interactive) */}
-                    <div className="col-start-1 row-start-1 w-full z-20 !overflow-visible">
+                    <div className="col-start-1 row-start-1 w-full z-20 !overflow-visible" style={{ zIndex: 3 }}>
                       <SwipeCard
                         key={current.id}
                         current={current}
@@ -872,18 +883,13 @@ export function TodayRunner({ habits, allHabits, categories, logsByHabit, today:
                         }}
                         onStartDismiss={handleStartDismiss}
                         onDismissComplete={handleDismissComplete}
+                        onSkip={skipCurrentHabit}
+                        canSkip={!!nextHabit}
+                        isSkipping={savingHabitIds.has(current.id)}
                       />
                     </div>
                   </div>
 
-                  {/* Indicator for next habit if one exists */}
-                  {nextHabit && (
-                    <div className="flex items-center gap-2 text-xs text-muted font-medium bg-background/60 backdrop-blur-lg border border-border/50 rounded-full px-3.5 py-1 shadow-xs transition-all">
-                      <span>{t.flash.nextUp}:</span>
-                      <span className="text-foreground font-semibold">{nextHabit.name}</span>
-                      <ArrowRight size={13} className="text-muted" />
-                    </div>
-                  )}
                 </div>
               ) : null}
             </Modal.Dialog>
@@ -904,6 +910,9 @@ function SwipeCard({
   onDragCancel,
   onStartDismiss,
   onDismissComplete,
+  onSkip,
+  canSkip,
+  isSkipping,
 }: {
   current: Habit;
   cat?: HabitCategory;
@@ -914,6 +923,9 @@ function SwipeCard({
   onDragCancel?: () => void;
   onStartDismiss?: (status: "done" | "missed", count?: number) => void;
   onDismissComplete?: () => void;
+  onSkip?: () => void;
+  canSkip?: boolean;
+  isSkipping?: boolean;
 }) {
   const { t } = useLang();
   const [isDismissing, setIsDismissing] = useState(false);
@@ -1014,12 +1026,12 @@ function SwipeCard({
           onDragCancel?.();
         }
       }}
-      className="relative flex w-full min-h-[280px] flex-col items-center justify-center gap-5 glass-panel p-7 text-center select-none touch-none cursor-grab active:cursor-grabbing !overflow-visible"
+      className="relative flex w-full min-h-[280px] flex-col items-center justify-center gap-5 deck-card p-7 text-center select-none touch-none cursor-grab active:cursor-grabbing !overflow-visible"
     >
       {/* Sello HECHO / LIMPIO (Derecha) */}
       <motion.div
         style={{ opacity: opacityRight }}
-        className="absolute right-5 top-5 rounded-xl border-2 border-success px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-success rotate-12 bg-success/15 backdrop-blur-sm pointer-events-none select-none z-20"
+        className="absolute right-5 top-5 rounded-xl border-2 border-success px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-success rotate-12 bg-success/15 pointer-events-none select-none z-20"
       >
         {current.type === "avoid" ? t.habit.clean : current.tracking_mode === "count" ? t.habit.completeGoal : t.habit.didIt}
       </motion.div>
@@ -1027,7 +1039,7 @@ function SwipeCard({
       {/* Sello FALLADO / RECAÍ (Izquierda) */}
       <motion.div
         style={{ opacity: opacityLeft }}
-        className="absolute left-5 top-5 rounded-xl border-2 border-danger px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-danger -rotate-12 bg-danger/15 backdrop-blur-sm pointer-events-none select-none z-20"
+        className="absolute left-5 top-5 rounded-xl border-2 border-danger px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-danger -rotate-12 bg-danger/15 pointer-events-none select-none z-20"
       >
         {current.type === "avoid" ? t.habit.relapsed : t.habit.failed}
       </motion.div>
@@ -1103,7 +1115,7 @@ function SwipeCard({
           </div>
         ) : (
           <div
-            className="flex items-center gap-3 py-1.5 px-3 rounded-2xl bg-background/40 backdrop-blur-md border border-border/50 relative z-30 pointer-events-auto"
+            className="flex items-center gap-3 py-1.5 px-3 rounded-2xl bg-background/40 border border-border/50 relative z-30 pointer-events-auto"
             onPointerDown={(e) => e.stopPropagation()}
             aria-live="polite"
           >
@@ -1136,56 +1148,14 @@ function SwipeCard({
           </div>
         )
       )}
+
+      {canSkip && <div className="relative z-30 mt-auto w-full border-t border-border/40 pt-2" onPointerDown={(event) => event.stopPropagation()}>
+        <Button size="sm" variant="ghost" className="mx-auto flex min-h-9 w-fit gap-2 rounded-full px-4 text-xs font-medium text-muted hover:text-foreground" isDisabled={isDismissing || isSkipping} onPress={onSkip}><SkipForward size={14} />{t.today.skipHabit}</Button>
+      </div>}
     </motion.div>
   );
 }
 
-function SwipeCardStatic({ habit, cat }: { habit: Habit; cat?: HabitCategory }) {
-  return (
-    <div className="flex w-full min-h-[280px] flex-col items-center justify-center gap-5 glass-panel p-7 text-center select-none">
-      <span
-        className="flex h-18 w-18 items-center justify-center rounded-2xl shadow-xs"
-        style={{
-          backgroundColor: habit.color + "30",
-          color: habit.color,
-        }}
-      >
-        <CategoryIcon icon={cat?.icon ?? "other"} size={32} />
-      </span>
-
-      <div className="flex flex-col gap-1 items-center">
-        <p className="text-xl font-semibold text-balance tracking-tight">{habit.name}</p>
-        {cat && (
-          <p className="text-xs text-muted max-w-xs font-medium">
-            {cat.name}
-          </p>
-        )}
-      </div>
-
-      {habit.tracking_mode === "count" && (
-        habit.counters && habit.counters.length > 0 ? (
-          <div className="flex flex-col gap-1.5 w-full max-w-xs opacity-60">
-            {habit.counters.map((c) => (
-              <div key={c.id} className="flex items-center justify-between px-3 py-1 rounded-xl glass-input text-xs text-muted">
-                <span>{c.name}</span>
-                <span>0 / {c.target_count} {c.unit ?? ""}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 py-1.5 px-3 rounded-2xl glass-input opacity-60">
-            <Button isIconOnly size="sm" variant="secondary" className="h-8 w-8 rounded-xl" isDisabled>
-              <Minus size={15} />
-            </Button>
-            <span className="min-w-24 text-2xl font-bold tabular-nums text-muted">
-              0 <span className="text-sm font-normal">/ {habit.target_count} {habit.unit ?? ""}</span>
-            </span>
-            <Button isIconOnly size="sm" variant="secondary" className="h-8 w-8 rounded-xl" isDisabled>
-              <Plus size={15} />
-            </Button>
-          </div>
-        )
-      )}
-    </div>
-  );
+function SwipeCardStatic() {
+  return <div className="deck-card-back h-full w-full" />;
 }

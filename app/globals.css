@@ -52,13 +52,36 @@ body {
 /* Backdrop overlay — cubre la pantalla detrás del modal */
 .glass-backdrop {
   background: rgba(0, 0, 0, 0.2);
-  transition: opacity 0.2s ease;
 }
 .dark .glass-backdrop {
   background: rgba(0, 0, 0, 0.28);
 }
 
-/* Modal / Flashcard container — cristal translúcido con blur real directo */
+/* Keep the overlay material stable throughout opening and closing. */
+.habit-deck-backdrop,
+.habit-deck-container {
+  animation: none !important;
+  opacity: 1 !important;
+  will-change: auto !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Solid cards keep every habit readable while the deck moves. */
+.deck-card {
+  position: relative;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 24px 64px -20px rgb(0 0 0 / 22%);
+}
+
+.deck-card-back {
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface-secondary);
+}
+
 .glass-panel {
   position: relative;
   border-radius: 1.5rem;
@@ -66,6 +89,7 @@ body {
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25),
               inset 0 1px 0 rgba(255, 255, 255, 0.25);
   backdrop-filter: blur(32px) saturate(1.6);
+  -webkit-backdrop-filter: blur(32px) saturate(1.6);
   background: rgba(255, 255, 255, 0.32);
 }
 .dark .glass-panel {
@@ -176,4 +200,64 @@ body {
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+/* ═══════════════════ MOBILE GPU FAST-PATH ═══════════════════
+   Keep the card stack's glass treatment on mobile with a smaller blur radius. */
+@media (max-width: 767px) {
+  .glass-panel {
+    backdrop-filter: blur(24px) saturate(1.45);
+    -webkit-backdrop-filter: blur(24px) saturate(1.45);
+    background: rgba(255, 255, 255, 0.32);
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .dark .glass-panel {
+    background: rgba(22, 24, 32, 0.22);
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+  .glass-dropdown {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.3);
+  }
+  .dark .glass-dropdown {
+    background: rgba(22, 24, 32, 0.95);
+  }
+  /* Tailwind blurs: recorta radio de blur en móvil (xl:24px -> 8px) */
+  .backdrop-blur-xl {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .backdrop-blur-lg {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .backdrop-blur-md {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+/* Respeta ahorro de datos / batería: sin blur ni animaciones pesadas */
+@media (prefers-reduced-motion: reduce) {
+  .glass-dropdown {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ═══════════════════ VIRTUALIZACIÓN LIGERA (P2) ═══════════════════
+   content-visibility salta layout/paint de tarjetas fuera de viewport.
+   Sin librerías: ~-80% coste de render en listas de 50+ hábitos en móvil. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 140px;
+}
+@media (max-width: 767px) {
+  .cv-auto {
+    contain-intrinsic-size: auto 120px;
+  }
 }

@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,7 +73,7 @@ export async function saveLog(habitId: string, formData: FormData) {
     count = Object.values(parsedCounts).reduce((a, b) => a + (Number(b) || 0), 0);
   }
 
-  const status = statusFor(habit as any, count, parsedCounts, statusRaw as any);
+  const status = statusFor(habit, count, parsedCounts, statusRaw as "done" | "missed");
 
   const { error } = await supabase.from("habit_logs").upsert(
     {
@@ -126,7 +125,7 @@ export async function bumpCount(habitId: string, date: string, delta: number, co
     }
   }
 
-  const status = statusFor(habit as any, nextCount, nextCounts, null);
+  const status = statusFor(habit, nextCount, nextCounts, null);
 
   const { error } = await supabase.from("habit_logs").upsert(
     {
@@ -148,7 +147,39 @@ export async function bumpCount(habitId: string, date: string, delta: number, co
 
 export async function clearLog(habitId: string, date: string) {
   const supabase = await createClient();
-  await supabase.from("habit_logs").delete().eq("habit_id", habitId).eq("date", date);
+  const { error } = await supabase.from("habit_logs").delete().eq("habit_id", habitId).eq("date", date);
+  if (error) return { error: "saveFail" };
   revalidatePath("/hoy");
   revalidatePath("/informes");
+  return { ok: true };
+}
+
+export async function restoreLog(
+  habitId: string,
+  date: string,
+  previous: { status: "done" | "missed"; count: number | null; counts: Record<string, number> } | null
+) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || !dateRe.test(date)) return { error: "saveFail" };
+
+  const { data: habit } = await supabase.from("habits").select("id").eq("id", habitId).eq("user_id", user.id).maybeSingle();
+  if (!habit) return { error: "saveFail" };
+
+  const result = previous
+    ? await supabase.from("habit_logs").upsert({
+      user_id: user.id,
+      habit_id: habitId,
+      date,
+      status: previous.status,
+      count: previous.count,
+      counts: previous.counts,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "habit_id,date" })
+    : await supabase.from("habit_logs").delete().eq("user_id", user.id).eq("habit_id", habitId).eq("date", date);
+
+  if (result.error) return { error: "saveFail" };
+  revalidatePath("/hoy");
+  revalidatePath("/informes");
+  return { ok: true };
 }
