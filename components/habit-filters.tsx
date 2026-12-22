@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Filter, Layers, Search, Workflow, X } from "lucide-react";
 import { buildHabitChains } from "@/lib/chains";
-import type { Habit, HabitCategory } from "@/lib/types";
+import type { Routine, Habit, HabitCategory } from "@/lib/types";
 import { useLang } from "./language";
 import { CategoryIcon } from "./category-icon";
 
-export function useHabitFilters(habits: Habit[]) {
+export function useHabitFilters(habits: Habit[], today: string, routines?: Routine[]) {
   const [activeTab, setActiveTab] = useState<"habits" | "chains">("habits");
   // Search & Filter state (input inmediato + query con debounce para no re-filtrar por tecla)
   const [searchQuery, setSearchQuery] = useState("");
@@ -20,7 +20,7 @@ export function useHabitFilters(habits: Habit[]) {
   }, [searchQuery]);
 
   // Build all habit chains
-  const chains = useMemo(() => buildHabitChains(habits), [habits]);
+  const chains = useMemo(() => buildHabitChains(habits, routines, today), [habits, routines, today]);
 
   // Filtered habits
   const filteredHabits = useMemo(() => {

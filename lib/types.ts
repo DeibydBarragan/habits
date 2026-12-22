@@ -32,6 +32,32 @@ export type HabitCategory = {
   color: string;
 };
 
+export type HabitVersion = {
+  valid_from: string;
+  estimated: boolean;
+  type: HabitType;
+  days_active: number[];
+  tracking_mode: TrackingMode;
+  target_count: number | null;
+  unit: string | null;
+  counters: HabitCounter[];
+};
+
+type Period = { valid_from: string; valid_until: string | null };
+export type Routine = Period & {
+  id: string;
+  source_head: string | null;
+  name: string;
+  chain_time: string | null;
+  estimated: boolean;
+  archivedMembers?: Habit[];
+  steps: (Period & { habit_id: string; position: number })[];
+};
+
+export function inPeriod(period: Period, date: string) {
+  return date >= period.valid_from && (!period.valid_until || date < period.valid_until);
+}
+
 export type Habit = {
   id: string;
   user_id: string;
@@ -51,17 +77,23 @@ export type Habit = {
   created_at: string;
   /** Calendar date in the user's time zone, supplied by the server. */
   starts_on?: string;
+  versions?: HabitVersion[];
+  pauses?: { starts_on: string; ends_on: string }[];
+  resets?: string[];
 };
 
 export type HabitChain = {
   id: string;
   headId: string;
+  routine?: Routine;
+  members?: Map<string, Habit>;
   name: string;
   time?: string | null;
   habits: Habit[];
 };
 
 export type HabitLog = {
+  revision?: string;
   id: string;
   user_id: string;
   habit_id: string;
@@ -99,8 +131,16 @@ export function toLocalISODate(d: Date = new Date(), timeZone?: string): string 
   return `${y}-${m}-${day}`;
 }
 
+// Versions arrive newest first. The next valid_from closes the preceding period.
+export function habitAt(habit: Habit, date: string): Habit {
+  const version = habit.versions?.find(v => v.valid_from <= date);
+  return version ? { ...habit, ...version } : habit;
+}
+
 export function isHabitActiveOn(habit: Habit, dateISO: string): boolean {
-  return isISODate(dateISO) && dateISO >= habitStart(habit) && habit.days_active.includes(weekdayIso(dateISO));
+  return isISODate(dateISO) && dateISO >= habitStart(habit) &&
+    !habit.pauses?.some(p => dateISO >= p.starts_on && dateISO <= p.ends_on) &&
+    habitAt(habit, dateISO).days_active.includes(weekdayIso(dateISO));
 }
 
 export function isISODate(value: unknown): value is string {

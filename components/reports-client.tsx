@@ -18,29 +18,30 @@ const SearchableSelect = dynamic(
 );
 import { CategoryIcon } from "@/components/category-icon";
 import { buildHabitChains, computeChainStats } from "@/lib/chains";
-import { type Habit, type HabitCategory, type HabitLog } from "@/lib/types";
+import { type Routine, type Habit, type HabitCategory, type HabitLog } from "@/lib/types";
 import { habitStreak } from "@/lib/streak";
 import { habitRate30 } from "@/lib/domain/daily";
 
 type Props = {
   habits: Habit[];
   categories: HabitCategory[];
+  routines?: Routine[];
   timeZone?: string;
   logsByHabit?: Map<string, Map<string, HabitLog>>;
   today: string;
 };
 
 export function ReportsClient(props: Props) {
-  const today = useLocalDay(props.today, props.timeZone);
+  const today = useLocalDay(props.today, props.timeZone, !!props.routines);
   return <ReportsSession key={(props.habits[0]?.user_id ?? "") + today} {...props} today={today} />;
 }
 
-function ReportsSession({ habits, categories, logsByHabit: base = new Map(), today }: Props) {
+function ReportsSession({ routines, habits, categories, logsByHabit: base = new Map(), today }: Props) {
   const { t } = useLang();
   const [reportMode, setReportMode] = useState<"habits" | "chains">("habits");
 
   // All chains
-  const chains = useMemo(() => buildHabitChains(habits), [habits]);
+  const chains = useMemo(() => buildHabitChains(habits, routines, today), [habits, routines, today]);
 
   // Selected habit / chain
   const [selHabitId, setSelHabitId] = useState<string>(habits[0]?.id ?? "");
@@ -201,7 +202,7 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
         </div>
       </FadeIn>
 
-      {reportMode === "chains" && chain && <p className="text-xs text-muted">{t.reports.estimate}</p>}
+      {reportMode === "chains" && chain && chain.routine?.estimated !== false && <p className="text-xs text-muted">{t.reports.estimate}</p>}
       {/* Main Content: Habits Mode */}
       {reportMode === "habits" ? (
         !habit ? (

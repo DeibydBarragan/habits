@@ -178,3 +178,19 @@ it("R05 · el calendario deshabilita fechas futuras y anteriores al inicio", asy
   expect(button("22", calendar).disabled).toBe(false);
   expect(button("23", calendar).disabled).toBe(true);
 });
+
+it("R12 · reintenta con la misma operación y evita deshacer una edición ajena", async () => {
+  const h = { ...counted, versions: [{ ...counted, counters: [], valid_from: "2026-01-01", estimated: true }] };
+  vi.mocked(changeLog).mockRejectedValueOnce(Error("lost response"))
+    .mockResolvedValueOnce({ row: log(a, today, { revision: b, count: 1 }), previous: null })
+    .mockResolvedValueOnce({ error: "conflict" });
+  await mount(<TodayRunner {...common} routines={[]} allHabits={[h]} />);
+  await click(button("+1"));
+  await click(button("Reintentar"));
+  const calls = vi.mocked(changeLog).mock.calls;
+  expect(calls[0][3]?.operationId).toBeTruthy();
+  expect(calls[1][3]).toEqual(calls[0][3]);
+  await click(button("Deshacer"));
+  expect(calls[2][3]).toMatchObject({ undoOf: calls[0][3]?.operationId, expected: b });
+  expect(document.body.textContent).toContain("otra sesión");
+});

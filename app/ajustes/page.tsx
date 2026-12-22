@@ -8,9 +8,10 @@ import { FadeIn } from "@/components/animated";
 
 export default async function AjustesPage() {
   const { lang, t } = await getDictionary();
-  const { user, profile, profileFailed } = await getUserAndProfile();
+  const { supabase, user, profile, profileFailed } = await getUserAndProfile();
   if (!user) redirect("/login");
   if (profileFailed) return <ReadBoundary key={user.id} lang={lang} />;
+  const canReset = process.env.HABITS_PHASE3 === "1" && (await supabase.rpc("journal_enabled")).data === true;
   const providers = (user.app_metadata?.providers as string[] | undefined) ?? [];
   const hasPassword = providers.includes("email");
   return (
@@ -20,7 +21,7 @@ export default async function AjustesPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.settings.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.settings.subtitle}</p>
         </FadeIn>
-        <SettingsClient name={profile?.name ?? null} email={user.email ?? null} hasPassword={hasPassword} />
+        <SettingsClient canReset={canReset} name={profile?.name ?? null} email={user.email ?? null} hasPassword={hasPassword} />
       </AppShell>
     </ReadBoundary>
   );

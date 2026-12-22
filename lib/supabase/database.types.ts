@@ -1,4 +1,4 @@
-// Generated from supabase/schema.sql. Regenerate against the linked project when available.
+// Application queries across schema.sql and the optional journal migration.
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -95,6 +95,8 @@ export type Database = {
       };
       habit_logs: {
         Row: {
+          revision?: string;
+          version_id?: string | null;
           id: string;
           user_id: string;
           habit_id: string;
@@ -129,7 +131,17 @@ export type Database = {
       };
     };
     Views: Record<never, never>;
-    Functions: { delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined } };
+    Functions: {
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      journal_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
+      journal_summary: { Args: { p_before: string }; Returns: Json };
+      journal_model: { Args: Record<PropertyKey, never>; Returns: Json };
+      reset_current_streaks: { Args: Record<PropertyKey, never>; Returns: undefined };
+      apply_log_command: {
+        Args: { p_habit: string; p_day: string; p_operation: string; p_expected: string | null; p_command: Json };
+        Returns: Json;
+      };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

@@ -5,16 +5,39 @@ import { decodeHabit, idSchema } from "@/lib/domain/validation";
 import { createClient } from "@/lib/supabase/server";
 import { getServerCalendar } from "@/lib/date-server";
 import { canEditDay, isISODate, type HabitLog } from "@/lib/types";
-import { applyCommand, commandSchema, decodeLog, encodeCounts, snapshot, type LogCommand, type LogValue } from "@/lib/domain/logs";
+import { writeSchema, receiptSchema, type Write, applyCommand, commandSchema, decodeLog, encodeCounts, snapshot, type LogCommand, type LogValue } from "@/lib/domain/logs";
 
-export async function changeLog(habitId: string, date: string, command: LogCommand): Promise<
-  { error: "auth" | "saveFail" } | { row: HabitLog | null; previous: LogValue | null }
+export async function changeLog(habitId: string, date: string, command: LogCommand, write?: Write): Promise<
+  { error: "auth" | "saveFail" | "conflict" } | { row: HabitLog | null; previous: LogValue | null }
 > {
   const parsed = commandSchema.safeParse(command);
   if (!parsed.success || !idSchema.safeParse(habitId).success || !isISODate(date)) return { error: "saveFail" };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "auth" };
+  if (write) {
+    const request = writeSchema.safeParse(write);
+    if (process.env.HABITS_PHASE3 !== "1" || !request.success) return { error: "saveFail" };
+    const { operationId, expected, undoOf } = request.data;
+    if ((parsed.data.kind === "undo") !== !!undoOf) return { error: "saveFail" };
+    const { data, error } = await supabase.rpc("apply_log_command", {
+      p_habit: habitId, p_day: date, p_operation: operationId, p_expected: expected,
+      p_command: parsed.data.kind === "undo" ? { kind: "undo", undoOf } : parsed.data,
+    });
+    const receipt = receiptSchema.safeParse(data);
+    if (error || !receipt.success) return { error: "saveFail" };
+    if ("error" in receipt.data) return receipt.data;
+    const { row, previous } = receipt.data;
+    if ([row, previous].some(r => r && (r.user_id !== user.id || r.habit_id !== habitId || r.date !== date))) {
+      return { error: "saveFail" };
+    }
+    for (const path of ["/hoy", "/informes", "/habitos"]) revalidatePath(path);
+    return { row: row && decodeLog(row), previous: previous && snapshot(decodeLog(previous)) };
+  }
+  if (process.env.HABITS_PHASE3 === "1") {
+    const enabled = await supabase.rpc("journal_enabled");
+    if (enabled.error || enabled.data !== false) return { error: "saveFail" };
+  }
   const { today, timeZone } = await getServerCalendar();
   const { data, error } = await supabase.from("habits").select("*")
     .eq("id", habitId).eq("user_id", user.id).maybeSingle();

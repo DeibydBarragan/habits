@@ -18,7 +18,7 @@ export default async function HabitosPage() {
   return (
     <ReadBoundary key={user.id} lang={lang}>
       <AppShell lang={lang} name={profile?.name}>
-        <HabitsClient key={user.id} timeZone={timeZone} habits={habits} categories={categories} streaks={streaks} logsByHabit={byHabit} today={today} />
+        <HabitsClient key={user.id} timeZone={timeZone} routines={agenda.routines} habits={habits} categories={categories} streaks={streaks} logsByHabit={byHabit} today={today} />
       </AppShell>
     </ReadBoundary>
   );

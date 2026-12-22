@@ -5,7 +5,7 @@ Revisión del 22 de diciembre de 2026. El [plan de implementación](PLAN_IMPLEME
 | Entrega | Estado en Git | Evidencia local |
 | --- | --- | --- |
 | Fase 1 · Registros y métricas | [`1fecd98` en main](https://github.com/DeibydBarragan/habits/commit/1fecd98aee02258f2b628d270f43b4b4955ff03d) | 20 pruebas de Vitest, ESLint, TypeScript y compilación de producción |
-| Fase 2 · Cuentas y calidad | Rama local `codex/fase-2`, basada en `1fecd98` | 25 pruebas de Vitest en total y 9 pruebas de Playwright en Chromium, repetidas dos veces |
+| Fase 2 · Cuentas y calidad | [`e718d2c` en main](https://github.com/DeibydBarragan/habits/commit/e718d2ce184d805c16f91c9f79a5039e013472ee) | 25 pruebas de Vitest en total y 9 pruebas de Playwright en Chromium, repetidas dos veces |
 
 ## Fase 1
 
@@ -60,8 +60,11 @@ npm run build
 
 Las pruebas de navegador usan los puertos locales 43100 y 45432. La última compilación restaura la configuración habitual de la aplicación. La instalación limpia emitió avisos de obsolescencia para ESLint 9.39.5 y `whatwg-encoding` 3.1.1. El análisis de ESLint terminó con cero errores y cero avisos.
 
-## Antes de publicar la fase 2
+## Publicación y seguimiento de la fase 2
+
+El 22 de diciembre se comprobó que `origin/main` apuntaba a `e718d2c`. [GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51173721795) terminó correctamente y [Vercel informó del despliegue completado](https://api.github.com/repos/DeibydBarragan/habits/commits/e718d2ce184d805c16f91c9f79a5039e013472ee/status). La [fase 3](RESULTADOS_FASE_3.md) continúa en una rama independiente.
+
+Quedan pendientes dos comprobaciones con servicios reales.
 
 - Comprobar con una cuenta de pruebas la entrega de correos, el acceso real con Google y la recuperación de contraseña en el mismo navegador que solicitó el enlace.
 - Verificar con esa cuenta el guardado, la edición histórica y el cambio de fecha. Las comprobaciones remotas realizadas fueron de solo lectura.
-- Revisar la ejecución de GitHub Actions al subir la rama y verificar el despliegue por separado.

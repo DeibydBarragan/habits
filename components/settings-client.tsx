@@ -8,7 +8,7 @@ import { GlassModal } from "@/components/glass-modal";
 import { attempt } from "@/lib/result";
 import { updateProfile, resetStreaks, deleteAccount, setPassword } from "@/actions/account";
 
-export function SettingsClient({ name, email, hasPassword }: { name: string | null; email: string | null; hasPassword: boolean }) {
+export function SettingsClient({ name, email, hasPassword, canReset }: { canReset: boolean; name: string | null; email: string | null; hasPassword: boolean }) {
   const { t } = useLang();
   const nameModal = useOverlayState();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -78,7 +78,7 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
         <Card.Content className="p-5">
           <p className="text-sm font-semibold text-danger">{t.settings.danger}</p>
           {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
-          {!confirmReset ? (
+          {canReset && (!confirmReset ? (
             <Button
               variant="danger-soft"
               className="mt-3 rounded-xl"
@@ -100,12 +100,12 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
                   isDisabled={busy}
                   onPress={() => runDangerAction("reset")}
                 >
-                  {t.del.confirm}
+                  {t.settings.resetTitle}
                 </Button>
               </div>
             </div>
-          )}
-          <p className="mt-2 text-xs text-muted">{t.settings.resetHint}</p>
+          ))}
+          {canReset && <p className="mt-2 text-xs text-muted">{t.settings.resetHint}</p>}
           <div className="mt-4 border-t border-danger/20 pt-4">
             <p className="text-sm font-semibold text-foreground">{t.settings.deleteTitle}</p>
             <p className="mt-1 text-xs text-muted">{t.settings.deleteHint}</p>

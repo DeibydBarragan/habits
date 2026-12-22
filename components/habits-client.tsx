@@ -1,5 +1,7 @@
 "use client";
 
+import type { Routine } from "@/lib/types";
+
 import { useState } from "react";
 import { useLocalDay } from "./use-journal";
 import { useRouter } from "next/navigation";
@@ -37,6 +39,7 @@ type Props = {
   categories: HabitCategory[];
   streaks: Record<string, Streak>;
   logsByHabit?: Map<string, Map<string, HabitLog>>;
+  routines?: Routine[];
   timeZone?: string;
   today?: string;
 };
@@ -46,6 +49,7 @@ export function HabitsClient({
   categories,
   streaks,
   logsByHabit = new Map(),
+  routines,
   timeZone,
   today: initialToday = toLocalISODate(),
 }: Props) {
@@ -56,7 +60,7 @@ export function HabitsClient({
   const catCreateModal = useOverlayState();
   const catEditModal = useOverlayState();
 
-  const today = useLocalDay(initialToday, timeZone);
+  const today = useLocalDay(initialToday, timeZone, !!routines);
 
   const [editing, setEditing] = useState<Habit | null>(null);
   const [editingCat, setEditingCat] = useState<HabitCategory | null>(null);
@@ -64,7 +68,7 @@ export function HabitsClient({
   const [editingChain, setEditingChain] = useState<HabitChain | null>(null);
   const [formKey, setFormKey] = useState(0);
 
-  const filters = useHabitFilters(habits);
+  const filters = useHabitFilters(habits, today, routines);
   function openEdit(h: Habit) {
     setEditing(h);
     editModal.open();
@@ -137,7 +141,7 @@ export function HabitsClient({
           title={t.habit.new}
           maxWidth="lg"
         >
-          <HabitForm
+          <HabitForm allowZero={!!routines}
             key={formKey}
             categories={categories}
             habits={habits}
@@ -157,7 +161,7 @@ export function HabitsClient({
           maxWidth="lg"
         >
           {editing && (
-            <HabitForm
+            <HabitForm allowZero={!!routines}
               key={editing.id}
               categories={categories}
               habits={habits}

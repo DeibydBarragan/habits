@@ -156,6 +156,7 @@ export function ChainCards({ filters, categories, logsByHabit, today, setEditing
                         isIconOnly
                         size="sm"
                         variant="ghost"
+                        isDisabled={chain.routine?.source_head === null}
                         aria-label={t.views.editChain}
                         className="h-8 w-8 text-muted hover:text-foreground rounded-lg"
                         onPress={() => setEditingChain(chain)}
@@ -167,7 +168,7 @@ export function ChainCards({ filters, categories, logsByHabit, today, setEditing
 
                   {/* Stats Row: Chain streak and 30d compliance */}
                   <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border/30">
-                    <p className="basis-full text-xs text-muted">{t.reports.estimate}</p>
+                    {chain.routine?.estimated !== false && <p className="basis-full text-xs text-muted">{t.reports.estimate}</p>}
                     <StreakBadge streak={stats.streak} kind="build" />
                     <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-default/20 text-foreground tabular-nums">
                       {stats.activeDays ? stats.rate30d + "%" : t.reports.noData} {t.reports.complianceRate} (30d)

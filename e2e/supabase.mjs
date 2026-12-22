@@ -12,6 +12,9 @@ let link;
 let passwordChanged = false;
 let failLogout = false;
 let populated = false;
+let versioned = false;
+let entry = null;
+let operation = null;
 let denyGoogle = false;
 let renewSession = false;
 let refreshes = 0;
@@ -37,6 +40,8 @@ createServer(async (req, res) => {
     failWrite = !!body.failWrite;
     failLogout = !!body.failLogout;
     populated = !!body.populated;
+    versioned = !!body.versioned;
+    entry = operation = null;
     denyGoogle = !!body.denyGoogle;
     renewSession = !!body.renewSession;
     refreshes = 0;
@@ -74,10 +79,33 @@ createServer(async (req, res) => {
   }
   if (pathname.startsWith("/rest/v1/")) {
     if (req.headers.authorization !== "Bearer local-token") return send({}, 401);
+    if (pathname.endsWith("/rpc/journal_enabled")) return send(versioned);
+    if (pathname.endsWith("/rpc/journal_summary")) return send({});
+    if (pathname.endsWith("/rpc/journal_model")) return send(versioned ? {
+      zone: "America/Bogota", steps: [], chains: [], pauses: [], resets: [],
+      versions: [{ ...habit, habit_id: habit.id, valid_from: "2025-01-01", estimated: true,
+        tracking_mode: "count", target_count: 5 }],
+    } : null);
+    if (pathname.endsWith("/rpc/apply_log_command")) {
+      if (!versioned || !body.p_operation || body.p_habit !== habit.id) return send({}, 403);
+      const previous = entry;
+      if (body.p_command.kind === "increment") {
+        entry = { id: crypto.randomUUID(), user_id: id, habit_id: habit.id, revision: crypto.randomUUID(),
+          date: body.p_day, count: 1, status: "missed", counts: { __habits_partial_v1: 1 } };
+        operation = body.p_operation;
+      } else if (body.p_command.kind === "undo" && body.p_command.undoOf === operation &&
+        body.p_expected === entry?.revision) entry = null;
+      else return send({error:"conflict"});
+      return send({ row: entry, previous });
+    }
     if (req.method !== "GET") return failWrite ? send({ message: "Denied" }, 403) : send({ id });
     if (pathname.endsWith("/profiles")) return send([{ name: "Demo" }]);
     if (pathname.endsWith("/habits") && failRead) return send({ message: "Unavailable" }, 403);
-    if (pathname.endsWith("/habit_logs")) res.setHeader("Content-Range", "*/0");
+    if (pathname.endsWith("/habits")) res.setHeader("Content-Range", populated ? "0-0/1" : "*/0");
+    if (pathname.endsWith("/habit_logs")) {
+      res.setHeader("Content-Range", entry ? "0-0/1" : "*/0");
+      return send(entry ? [entry] : []);
+    }
     return send(pathname.endsWith("/habits") && populated ? [habit] : []);
   }
   send({}, 404);

@@ -1,4 +1,4 @@
-import { habitStart, isHabitActiveOn, shiftDate, type Habit, type HabitLog } from "@/lib/types";
+import { type HabitChain, type Routine, inPeriod, habitAt, habitStart, isHabitActiveOn, shiftDate, type Habit, type HabitLog } from "@/lib/types";
 
 export type Logs = Map<string, Map<string, HabitLog>>;
 export type Day = "done" | "missed" | "pending" | "progress" | "rest" | "future";
@@ -19,9 +19,16 @@ export function chainStart(habits: Habit[]) {
   return habits.reduce((start, h) => habitStart(h) > start ? habitStart(h) : start, "");
 }
 
-export function chainDay(habits: Habit[], logs: Logs, date: string, today: string): Day {
+export function membersAt(routine: Routine, members: Map<string, Habit>, date: string) {
+  if (!inPeriod(routine, date)) return [];
+  return routine.steps.filter(step => inPeriod(step, date)).sort((a, b) => a.position - b.position)
+    .flatMap(step => members.get(step.habit_id) ?? []);
+}
+
+export function chainDay(habits: Habit[], logs: Logs, date: string, today: string, chain?: HabitChain): Day {
   if (date > today) return "future";
-  if (date < chainStart(habits)) return "rest";
+  if (chain?.routine && chain.members) habits = membersAt(chain.routine, chain.members, date);
+  else if (date < chainStart(habits)) return "rest";
   const days = habits.map(h => habitDay(h, date, today, logs.get(h.id)?.get(date))).filter(d => d !== "rest");
   if (!days.length) return "rest";
   if (days.includes("missed")) return "missed";
@@ -44,7 +51,8 @@ export function habitRate30(h: Habit, logs: Logs, today: string) {
   const rate = rate30(today, date => {
     const log = logs.get(h.id)?.get(date);
     const status = habitDay(h, date, today, log);
-    if (status !== "rest" && !h.counters?.length && log?.count != null) {
+    const dated = habitAt(h, date);
+    if (status !== "rest" && dated.tracking_mode === "count" && dated.unit === h.unit && !dated.counters?.length && log?.count != null) {
       sum += log.count;
       n++;
     }

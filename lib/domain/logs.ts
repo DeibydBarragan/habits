@@ -34,6 +34,20 @@ export const commandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("clear") }).strict(),
   z.object({ kind: z.literal("undo"), previous: valueSchema.nullable() }).strict(),
 ]);
+export const writeSchema = z.object({
+  operationId: z.uuid(), expected: z.uuid().nullable(), undoOf: z.uuid().optional(),
+}).strict();
+export type Write = z.infer<typeof writeSchema>;
+
+const receiptRow = z.object({
+  id: z.uuid(), user_id: z.uuid(), habit_id: z.uuid(), date: z.iso.date(), revision: z.uuid(),
+  status: valueSchema.shape.status, count: quantity.nullable(), counts: z.record(z.string(), quantity).nullable(),
+}).nullable();
+export const receiptSchema = z.union([
+  z.object({ error: z.literal("conflict") }),
+  z.object({ row: receiptRow, previous: receiptRow }),
+]);
+
 export type LogCommand = z.infer<typeof commandSchema>;
 
 export function snapshot(row?: HabitLog | null): LogValue | null {

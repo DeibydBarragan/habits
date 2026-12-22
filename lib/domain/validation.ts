@@ -9,7 +9,7 @@ export const passwordSchema = z.string().min(6);
 export const emailSchema = z.string().trim().pipe(z.email());
 const color = z.string().toUpperCase().pipe(z.enum(PALETTE_12));
 const reference = z.union([idSchema, z.literal(""), z.null()]).transform(id => id || null);
-const target = z.int().positive("needTarget").max(2147483647);
+const target = z.int().nonnegative("needTarget").max(2147483647);
 const unit = z.string().trim().max(20).nullable();
 const counter = z.object({
   id: counterKey, name: z.string().trim().min(1).max(60),
@@ -37,7 +37,9 @@ const habitSchema = z.object({
   type, tracking_mode: tracking, color,
   category_id: reference, next_habit_id: reference,
   days_active: days, counters, unit, target_count: target.nullable(),
-}).refine(h => h.tracking_mode === "check" || h.counters.length || h.target_count, "needTarget");
+}).refine(h => h.tracking_mode === "check" || (h.counters.length
+  ? h.counters.every(c => h.type === "avoid" || c.target_count > 0)
+  : h.target_count !== null && (h.type === "avoid" || h.target_count > 0)), "needTarget");
 
 export function parseHabit(form: FormData) {
   const mode = form.get("tracking_mode") ?? "check";
@@ -53,7 +55,7 @@ export function parseHabit(form: FormData) {
     color: form.get("color") ?? "#64748B",
     days_active: String(form.get("days_active") ?? "1,2,3,4,5,6,7").split(",").map(Number),
     counters: items, unit: single ? form.get("unit") || null : null,
-    target_count: single ? Number(form.get("target_count")) : null,
+    target_count: single && String(form.get("target_count") ?? "").trim() ? Number(form.get("target_count")) : null,
   });
 }
 
@@ -68,3 +70,19 @@ export function decodeHabit(row: Database["public"]["Tables"]["habits"]["Row"], 
   const habit = { ...row, ...parsed, counters: parsed.counters };
   return { ...habit, starts_on: habitStart(habit, zone) };
 }
+
+const period = z.object({ valid_from: z.iso.date(), valid_until: z.iso.date().nullable() });
+export const modelSchema = z.object({
+  zone: z.string().min(1),
+  versions: z.array(z.object({
+    habit_id: idSchema, valid_from: z.iso.date(), estimated: z.boolean(),
+    type, days_active: days, tracking_mode: tracking, target_count: target.nullable(), unit, counters,
+  })),
+  chains: z.array(period.extend({
+    id: idSchema, source_head: idSchema.nullable(), name: z.string(),
+    chain_time: z.string().nullable(), estimated: z.boolean(),
+  })),
+  steps: z.array(period.extend({ chain_id: idSchema, habit_id: idSchema, position: z.int().positive() })),
+  pauses: z.array(z.object({ habit_id: idSchema, starts_on: z.iso.date(), ends_on: z.iso.date() })),
+  resets: z.array(z.object({ habit_id: idSchema, reset_on: z.iso.date() })),
+});

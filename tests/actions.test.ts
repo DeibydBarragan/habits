@@ -3,6 +3,7 @@ import { changeLog } from "@/actions/logs";
 import { loadMonth } from "@/actions/history";
 import { readLogs } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
+import { shiftDate } from "@/lib/types";
 import { a, b, habit, log, owner, today } from "./fixtures";
 import type { HabitLog } from "@/lib/types";
 import { PARTIAL_KEY } from "@/lib/domain/logs";
@@ -83,4 +84,35 @@ it("R09 · una página corta no equivale al final y un historial incompleto da e
   expect(range).toHaveBeenCalledTimes(2);
   range.mockReturnValueOnce({ data: [], count: 2, error: null });
   await expect(readLogs(query, owner, today, today)).rejects.toThrow("Incomplete history");
+});
+
+it("R12 · la acción envía el identificador al RPC y nunca sustituye un conflicto por un upsert", async () => {
+  vi.stubEnv("HABITS_PHASE3", "1");
+  const rpc = vi.fn().mockResolvedValueOnce({ data: { error: "conflict" } })
+    .mockResolvedValueOnce({ data: { row: { ...log(a), id: a, revision: b, counts: {} }, previous: null } });
+  vi.mocked(createClient).mockResolvedValue({ ...db, rpc } as unknown as Client);
+  const undo = { kind: "undo", previous: null } as const;
+  const write = { operationId: a, expected: b, undoOf: owner };
+  try {
+    expect(await changeLog(a, today, undo, write)).toEqual({ error: "conflict" });
+    expect(rpc).toHaveBeenCalledWith("apply_log_command", {
+      p_habit: a, p_day: today, p_operation: a, p_expected: b, p_command: { kind: "undo", undoOf: owner },
+    });
+    expect(await changeLog(a, today, { kind: "increment", delta: 1 }, { operationId: b, expected: null }))
+      .toMatchObject({ row: { revision: b } });
+    expect(upsert).not.toHaveBeenCalled();
+  } finally { vi.unstubAllEnvs(); }
+});
+
+it("R14 · conserva 2250 registros incluso con páginas limitadas a 137 filas", async () => {
+  const rows = Array.from({ length: 450 }, (_, i) =>
+    Array.from({ length: i < 180 ? 11 : 1 }, (_, j) => log(String(j), shiftDate("2024-01-01", i)))).flat();
+  const query = {
+    from() { return this; }, select() { return this; }, eq() { return this; },
+    gte() { return this; }, lte() { return this; }, order() { return this; },
+    range(offset: number) { return { data: rows.slice(offset, offset + 137), count: rows.length }; },
+  } as unknown as Client;
+  const result = await readLogs(query, owner, "2024-01-01", "2025-03-25", "summary");
+  expect(result).toHaveLength(2250);
+  expect(result.filter(row => row.date.startsWith("2024-02"))).toHaveLength(11 * 29);
 });

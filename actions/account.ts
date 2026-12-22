@@ -20,8 +20,9 @@ export async function updateProfile(form: FormData): Promise<ActionResult> {
 export async function resetStreaks(): Promise<ActionResult> {
   const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const { error, count } = await db.from("habit_logs").delete({ count: "exact" }).eq("user_id", user.id);
-  if (error || !count) return { error: "removeFail" };
+  if (process.env.HABITS_PHASE3 !== "1") return { error: "removeFail" };
+  const { error } = await db.rpc("reset_current_streaks");
+  if (error) return { error: "removeFail" };
   return refreshHabits();
 }
 

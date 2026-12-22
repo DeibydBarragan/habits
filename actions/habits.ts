@@ -14,6 +14,9 @@ async function saveHabit(form: FormData, id?: string): Promise<ActionResult> {
   const { db, user } = await session();
   if (!user) return { error: "auth" };
   const values = parsed.data;
+  if (values.target_count === 0 || values.counters.some(c => c.target_count === 0)) {
+    if (process.env.HABITS_PHASE3 !== "1" || (await db.rpc("journal_enabled")).data !== true) return { error: "needTarget" };
+  }
   if (values.category_id) {
     const category = await db.from("habit_categories").select("id")
       .eq("id", values.category_id).eq("user_id", user.id).single();

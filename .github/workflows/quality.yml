@@ -16,6 +16,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
+      - name: Ensure PostgreSQL server tools are available
+        run: |
+          if ! test -x "$(pg_config --bindir)/initdb"; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql postgresql-client
+          fi
+      - run: npm run test:db
       - run: npm run build:e2e
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e

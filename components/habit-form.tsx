@@ -27,17 +27,20 @@ export function HabitForm({
   categories,
   habits,
   initial,
+  allowZero = false,
   onDone,
 }: {
   categories: HabitCategory[];
   habits: Habit[];
   initial?: Habit;
+  allowZero?: boolean;
   onDone?: () => void;
 }) {
   const { lang, t } = useLang();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
   const [type, setType] = useState<"build" | "avoid">(initial?.type ?? "build");
+  const minimum = allowZero && type === "avoid" ? 0 : 1;
   const [tracking, setTracking] = useState<"check" | "count">(initial?.tracking_mode ?? "check");
   const [counterMode, setCounterMode] = useState<"single" | "multi">(
     initial?.counters && initial.counters.length > 0 ? "multi" : "single"
@@ -319,7 +322,7 @@ export function HabitForm({
             <div className="grid grid-cols-2 gap-3">
               <TextField fullWidth name="target_count" type="number" defaultValue={String(initial?.target_count ?? 8)}>
                 <Label className="text-xs font-semibold">{t.habit.target}</Label>
-                <Input inputMode="numeric" min={1} className="mt-1 rounded-xl glass-input" />
+                <Input inputMode="numeric" min={minimum} className="mt-1 rounded-xl glass-input" />
               </TextField>
               <TextField fullWidth name="unit" defaultValue={initial?.unit ?? ""}>
                 <Label className="text-xs font-semibold">{t.habit.unit}</Label>
@@ -341,10 +344,10 @@ export function HabitForm({
                     />
                     <input
                       type="number"
-                      min={1}
+                      min={minimum}
                       placeholder={t.habit.counterTarget}
-                      value={c.target_count || ""}
-                      onChange={(e) => handleUpdateCounter(c.id, { target_count: Math.max(1, parseInt(e.target.value) || 1) })}
+                      value={c.target_count ?? ""}
+                      onChange={(e) => handleUpdateCounter(c.id, { target_count: Math.max(minimum, Number(e.target.value)) })}
                       className="w-16 shrink-0 text-xs h-8 rounded-lg bg-white/20 dark:bg-white/[0.06] border border-white/10 px-2 text-center outline-none focus:border-accent text-foreground tabular-nums"
                     />
                     <input

@@ -1,12 +1,24 @@
-import type { Habit, HabitChain, HabitLog } from "@/lib/types";
-import { chainDay, rate30 } from "@/lib/domain/daily";
+import type { Habit, HabitChain, HabitLog, Routine } from "@/lib/types";
+import { chainDay, membersAt, rate30 } from "@/lib/domain/daily";
 import { computeChainStreak, type Streak } from "@/lib/streak";
 
 /**
  * Builds all full habit chains configured in the user's habits list.
  */
-export function buildHabitChains(habits: Habit[]): HabitChain[] {
+export function buildHabitChains(habits: Habit[], routines?: Routine[], date?: string): HabitChain[] {
   const allById = new Map(habits.map((h) => [h.id, h]));
+  if (routines) {
+    if (!date) throw new Error("Missing routine date");
+    return routines.flatMap(routine => {
+      const members = routine.archivedMembers?.length
+        ? new Map([...habits, ...routine.archivedMembers].map(h => [h.id, h])) : allById;
+      const steps = membersAt(routine, members, date);
+      return steps.length ? [{
+        id: routine.id, name: routine.name, time: routine.chain_time,
+        headId: routine.source_head ?? steps[0].id, habits: steps, routine, members,
+      }] : [];
+    });
+  }
   const targetedIds = new Set<string>();
 
   for (const h of habits) {
@@ -31,7 +43,7 @@ export function buildHabitChains(habits: Habit[]): HabitChain[] {
 
     while (curr.next_habit_id && allById.has(curr.next_habit_id)) {
       const nextH = allById.get(curr.next_habit_id)!;
-      if (inChain.has(nextH.id) || visited.has(nextH.id)) break;
+      if (inChain.has(nextH.id)) break;
       chainHabits.push(nextH);
       inChain.add(nextH.id);
       curr = nextH;
@@ -95,8 +107,8 @@ export function computeChainStats(
   logsByHabit: Map<string, Map<string, HabitLog>>,
   today: string
 ): ChainStats {
-  const streak = computeChainStreak(chain.habits, logsByHabit, today);
+  const streak = computeChainStreak(chain.habits, logsByHabit, today, chain);
 
-  const { done, total, pct } = rate30(today, date => chainDay(chain.habits, logsByHabit, date, today));
+  const { done, total, pct } = rate30(today, date => chainDay(chain.habits, logsByHabit, date, today, chain));
   return { streak, rate30d: pct, completedDays: done, activeDays: total };
 }

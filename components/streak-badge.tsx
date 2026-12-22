@@ -13,7 +13,6 @@ export function StreakBadge({ streak, kind }: { streak: Streak; kind: "build" | 
       <strong className="text-foreground">{streak.current}</strong> {unit}
       <span aria-hidden>·</span>
       <span>{t.streak.best} {streak.best}</span>
-      {streak.limitedSince && <span className="basis-full">{t.reports.since} {streak.limitedSince}</span>}
       {streak.freeze
         ? <Snowflake size={13} aria-label={t.streak.freezeReady} className="text-accent" />
         : null}

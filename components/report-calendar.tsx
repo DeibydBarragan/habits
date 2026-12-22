@@ -163,7 +163,7 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
                 if (!date) return <span key={i} />;
 
                 const isToday = date === today;
-                const status = chainDay(chain.habits, logsByHabit, date, today);
+                const status = chainDay(chain.habits, logsByHabit, date, today, chain);
                 const isRest = status === "rest" || status === "future";
                 const statusLabel =
                   status === "done" ? t.views.chainCompleted

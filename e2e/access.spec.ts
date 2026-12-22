@@ -142,3 +142,17 @@ test("R10 · la sesión renovada persiste en la siguiente visita", async ({ page
   await expect(page.getByText("Nada para hoy")).toBeVisible();
   expect((await (await request.get(api)).json()).refreshes).toBe(1);
 });
+
+test("R12 · la cuenta activada usa la versión vigente y deshace por revisión", async ({ page, request }) => {
+  await scenario(request, { populated: true, versioned: true });
+  await enter(page);
+  const add = page.getByRole("button", { name: "+1", exact: true });
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(page.getByText("1 / 5", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: /Deshacer/ }).click();
+  await expect(page.getByText("1 / 5", { exact: false })).toHaveCount(0);
+  await expect(add).toBeEnabled();
+  await page.reload();
+  await expect(page.getByText("– / 5", { exact: false })).toBeVisible();
+});

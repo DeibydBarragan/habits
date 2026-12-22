@@ -10,7 +10,7 @@ import { JournalNotice } from "./journal-notice";
 import { habitDay, chainStart } from "@/lib/domain/daily";
 import { useLang } from "@/components/language";
 import { TodayHome } from "@/components/today-home";
-import { type Habit, type HabitCategory, type HabitLog, isHabitActiveOn, isISODate } from "@/lib/types";
+import { type Routine, habitAt, type Habit, type HabitCategory, type HabitLog, isHabitActiveOn, isISODate } from "@/lib/types";
 import { buildHabitChains } from "@/lib/chains";
 
 type Props = {
@@ -19,6 +19,7 @@ type Props = {
   categories: HabitCategory[];
   logsByHabit: Map<string, Map<string, HabitLog>>;
   today: string;
+  routines?: Routine[];
   timeZone?: string;
   initialDate?: string | null;
   startId?: string | null;
@@ -45,7 +46,7 @@ function subscribeToChainOrder(callback: () => void) {
 }
 
 export function TodayRunner(props: Props) {
-  const today = useLocalDay(props.today, props.timeZone);
+  const today = useLocalDay(props.today, props.timeZone, !!props.routines);
   const owner = (props.allHabits ?? props.habits)?.[0]?.user_id ?? "";
   return <TodayNavigation key={owner + today} {...props} today={today}
     initialDate={props.initialDate === props.today ? today : props.initialDate}
@@ -73,24 +74,24 @@ function TodayNavigation(props: Props) {
     startId={selectedDate === initialDate ? props.startId : null} handleSelectDate={handleSelectDate} />;
 }
 
-function TodaySession({ habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
+function TodaySession({ routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
   selectedDate: string;
   handleSelectDate: (date: string) => void;
 }) {
   const { lang, t } = useLang();
   const fullHabitsList = allHabits ?? habits ?? EMPTY_HABITS;
   const journal = useJournal(fullHabitsList[0]?.user_id ?? "", today, selectedDate.slice(0, 7), logsByHabit);
-  const activeHabits = useMemo(() => fullHabitsList.filter(h => isHabitActiveOn(h, selectedDate)), [fullHabitsList, selectedDate]);
+  const activeHabits = useMemo(() => fullHabitsList.filter(h => isHabitActiveOn(h, selectedDate)).map(h => habitAt(h, selectedDate)), [fullHabitsList, selectedDate]);
   const byId = useMemo(() => new Map(activeHabits.map(h => [h.id, h])), [activeHabits]);
   const start = startId && byId.has(startId) ? startId : null;
   const state = useOverlayState({ defaultOpen: !!start });
   const chainOrderSnapshot = useSyncExternalStore(subscribeToChainOrder, getChainOrderSnapshot, () => "");
   const [currentId, setCurrentId] = useState<string | null>(start);
+  const [currentChainId, setCurrentChainId] = useState<string>();
   const [completedChainId, setCompletedChainId] = useState<string | null>(null);
   const [autoExpandChainId, setAutoExpandChainId] = useState<string | null>(null);
 
   const bgDragX = useMotionValue(0);
-  const activeIds = useMemo(() => new Set(byId.keys()), [byId]);
   const getLog = (id: string) => journal.logs.get(id)?.get(selectedDate);
   const done = (h: Habit) => habitDay(h, selectedDate, today, getLog(h.id)) === "done";
   const completedCount = activeHabits.filter(done).length;
@@ -105,8 +106,8 @@ function TodaySession({ habits, allHabits, categories, logsByHabit, today, selec
     })();
     const confirmed = (h: Habit) =>
       habitDay(h, selectedDate, today, journal.confirmed.get(h.id)?.get(selectedDate)) === "done";
-    return buildHabitChains(fullHabitsList).filter(chain => selectedDate >= chainStart(chain.habits))
-      .map(chain => ({ ...chain, habits: chain.habits.filter(h => activeIds.has(h.id)) }))
+    return buildHabitChains(fullHabitsList, routines, selectedDate).filter(chain => chain.routine || selectedDate >= chainStart(chain.habits))
+      .map(chain => ({ ...chain, habits: chain.habits.flatMap(h => byId.get(h.id) ?? []) }))
       .filter(chain => chain.habits.length > 0).map(chain => {
       const done = chain.habits.filter(confirmed).length;
       return { ...chain, done, next: chain.habits.find(h => !confirmed(h)) };
@@ -119,7 +120,7 @@ function TodaySession({ habits, allHabits, categories, logsByHabit, today, selec
       if (!!a.time !== !!b.time) return a.time ? -1 : 1;
       return (a.time ?? "").localeCompare(b.time ?? "");
     });
-  }, [fullHabitsList, activeIds, journal.confirmed, selectedDate, today, chainOrderSnapshot]);
+  }, [fullHabitsList, routines, byId, journal.confirmed, selectedDate, today, chainOrderSnapshot]);
 
   const featuredChain = chainProgress[0];
 
@@ -140,17 +141,18 @@ function TodaySession({ habits, allHabits, categories, logsByHabit, today, selec
 
   const current = currentId ? byId.get(currentId) : undefined;
   const cat = current ? categories.find(c => c.id === current.category_id) : undefined;
-  const chain = chainProgress.find(item => item.habits.some(h => h.id === currentId));
+  const chain = chainProgress.find(item => (!currentChainId || item.id === currentChainId) && item.habits.some(h => h.id === currentId));
   const index = chain?.habits.findIndex(h => h.id === currentId) ?? -1;
   const [nextHabit, nextNextHabit] = chain?.habits.slice(index + 1).filter(h => !done(h)) ?? [];
   const currentOptLog = current && getLog(current.id);
   const completedChainName = chainProgress.find(c => c.id === completedChainId && !c.next)?.name;
   const saving = !!journal.pending;
 
-  function openChain(id: string) {
+  function openChain(id: string, chainId?: string) {
     if (saving || !byId.has(id)) return;
     bgDragX.set(0);
     setCompletedChainId(null);
+    setCurrentChainId(chainId);
     setCurrentId(id);
     state.open();
   }
@@ -158,6 +160,7 @@ function TodaySession({ habits, allHabits, categories, logsByHabit, today, selec
   function advance(skipped = false) {
     bgDragX.set(0);
     if (nextHabit) {
+      setCurrentChainId(chain?.id);
       setCurrentId(nextHabit.id);
       return;
     }
@@ -167,6 +170,7 @@ function TodaySession({ habits, allHabits, categories, logsByHabit, today, selec
       const next = [...chainProgress.slice(i + 1), ...chainProgress.slice(0, i)].find(c => c.next);
       if (next?.next) {
         setAutoExpandChainId(next.id);
+        setCurrentChainId(next.id);
         setCurrentId(next.next.id);
         return;
       }
@@ -220,6 +224,7 @@ function TodaySession({ habits, allHabits, categories, logsByHabit, today, selec
             >
               {() => current ? (
                 <div className="flex flex-col gap-4 items-center w-full relative !overflow-visible">
+                  {journal.conflict && <JournalNotice journal={journal} />}
                   <CardQueue bgDragX={bgDragX} nextHabit={nextHabit} nextNextHabit={nextNextHabit}
                     current={current}
                     cat={cat}

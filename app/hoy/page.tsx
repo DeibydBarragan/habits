@@ -11,7 +11,7 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
   const { lang, t } = await getDictionary();
   const { supabase, user, profile, profileFailed } = await getUserAndProfile();
   if (!user) redirect("/login");
-  const agenda = profileFailed ? null : await getHabitsData(supabase, user.id).catch(() => null);
+  const agenda = profileFailed ? null : await getHabitsData(supabase, user.id, false).catch(() => null);
   if (!agenda) return <ReadBoundary key={user.id} lang={lang} />;
   const { habits, categories, byHabit, today, timeZone } = agenda;
   const sp = await searchParams;
@@ -34,7 +34,7 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
           ) : (
             <TodayRunner
               key={user.id}
-              timeZone={timeZone}
+              timeZone={timeZone} routines={agenda.routines}
               allHabits={habits}
               categories={categories}
               logsByHabit={byHabit}

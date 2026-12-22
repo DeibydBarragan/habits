@@ -40,7 +40,7 @@ export function TodayHome({
   t: ReturnType<typeof useLang>["t"];
   getLog: (habitId: string) => HabitLog | undefined;
   isSaving: (habitId: string) => boolean;
-  onOpenChain: (habitId: string) => void;
+  onOpenChain: (habitId: string, chainId?: string) => void;
   onMoveChain: (chainId: string, targetChainId: string) => void;
   onMarkDone: (habit: Habit) => void;
   onBump: (habit: Habit) => void;
@@ -142,7 +142,7 @@ export function TodayHome({
             })}</ol>
             <div className="mt-4 flex items-center justify-between gap-3">
               {chain.next ? <p className="min-w-0 truncate text-sm text-muted">{t.today.nextStep} · <span className="font-medium text-foreground">{chain.next.name}</span></p> : <p className="text-sm font-medium text-success">{t.views.chainCompleted}</p>}
-              {chain.next && <Button size="sm" variant="primary" onPress={() => onOpenChain(chain.next!.id)}>{chain.done ? t.today.continueChain : t.today.startChain}</Button>}
+              {chain.next && <Button size="sm" variant="primary" onPress={() => onOpenChain(chain.next!.id, chain.id)}>{chain.done ? t.today.continueChain : t.today.startChain}</Button>}
             </div>
           </div>}
         </section>;

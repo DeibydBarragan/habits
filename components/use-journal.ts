@@ -4,18 +4,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { changeLog } from "@/actions/logs";
 import { loadMonth } from "@/actions/history";
-import { historyStart } from "@/lib/streak";
-import { canEditDay, toLocalISODate, type Habit, type HabitLog } from "@/lib/types";
-import { applyCommand, snapshot, type LogCommand, type LogValue } from "@/lib/domain/logs";
+import { detailStart } from "@/lib/streak";
+import { habitAt, canEditDay, toLocalISODate, type Habit, type HabitLog } from "@/lib/types";
+import { applyCommand, snapshot, type LogCommand, type LogValue, type Write } from "@/lib/domain/logs";
 import type { Logs } from "@/lib/domain/daily";
 
-export function useLocalDay(initial: string, serverZone?: string) {
+export function useLocalDay(initial: string, serverZone?: string, pinned = false) {
   const [today, setToday] = useState(initial);
   const router = useRouter();
   useEffect(() => {
     const sync = () => {
-      const current = toLocalISODate();
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const current = toLocalISODate(new Date(), pinned ? serverZone : undefined);
+      const zone = pinned ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (current !== today) setToday(current);
       if (current !== initial || (zone && zone !== serverZone)) {
         if (zone) document.cookie = "user-tz=" + encodeURIComponent(zone) + ";path=/;max-age=31536000;SameSite=Lax";
@@ -33,12 +33,12 @@ export function useLocalDay(initial: string, serverZone?: string) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [initial, today, serverZone, router]);
+  }, [initial, today, serverZone, router, pinned]);
   return today;
 }
 
-type Operation = { habit: Habit; date: string; command: LogCommand };
-type Undo = { habit: Habit; date: string; previous: LogValue | null };
+type Operation = { habit: Habit; date: string; command: LogCommand; write?: Write; conflict?: boolean };
+type Undo = { habit: Habit; date: string; previous: LogValue | null; write?: Write };
 type Edit = { habitId: string; date: string; log: HabitLog | null };
 type Page = { key: string; rows: HabitLog[] | null };
 
@@ -48,7 +48,7 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<Page>();
   const key = owner + "/" + month + "/" + attempt;
-  const remote = month + "-01" < historyStart(today);
+  const remote = month + "-01" < detailStart(today);
   useEffect(() => {
     if (!remote || !owner) return;
     let disposed = false;
@@ -77,11 +77,14 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
       else result.get(id)!.delete(date);
     };
     if (remote && page?.key === key && page.rows) {
+      for (const [id, rows] of base) {
+        for (const date of rows.keys()) if (date.startsWith(month)) put(id, date, null);
+      }
       for (const row of page.rows) put(row.habit_id, row.date, row);
     }
     for (const edit of changes.values()) put(edit.habitId, edit.date, edit.log);
     return result;
-  }, [base, changes, remote, key, page]);
+  }, [base, changes, remote, key, page, month]);
 
   const logs = useMemo(() => {
     if (!pending) return confirmed;
@@ -91,23 +94,34 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
     return new Map(confirmed).set(pending.habitId, rows);
   }, [pending, confirmed]);
 
-  async function save(habit: Habit, date: string, command: LogCommand) {
+  async function save(habit: Habit, date: string, command: LogCommand, retryWrite?: Write) {
     if (locked.current || state !== "ready" || habit.user_id !== owner ||
         date.slice(0, 7) !== month || !canEditDay(habit, date, today)) return false;
     locked.current = true;
     setFailed(null);
     const habitId = habit.id;
     const id = owner + "/" + habitId + "/" + date;
+    const existing = confirmed.get(habitId)?.get(date);
+    let write = retryWrite;
     try {
-      const value = applyCommand(habit, snapshot(confirmed.get(habitId)?.get(date)), command);
+      if (habit.versions && !write) {
+        write = { operationId: crypto.randomUUID(), expected: existing?.revision ?? null };
+      }
+      const value = applyCommand(habitAt(habit, date), snapshot(existing), command);
       setPending({ habitId, date, log: value && { ...value, date, id, habit_id: habitId, user_id: owner } });
-      const result = await changeLog(habitId, date, command);
-      if ("error" in result) throw new Error(result.error);
+      const result = write ? await changeLog(habitId, date, command, write) : await changeLog(habitId, date, command);
+      if ("error" in result) {
+        setFailed({ habit, date, command, write, conflict: result.error === "conflict" });
+        return false;
+      }
       setChanges(prev => new Map(prev).set(id, { habitId, date, log: result.row }));
-      setLast(command.kind === "undo" ? null : { habit, date, previous: result.previous });
+      const undoWrite = write && command.kind !== "undo" ? {
+        operationId: crypto.randomUUID(), undoOf: write.operationId, expected: result.row?.revision ?? null,
+      } : undefined;
+      setLast(command.kind === "undo" ? null : { habit, date, previous: result.previous, write: undoWrite });
       return true;
     } catch {
-      setFailed({ habit, date, command });
+      setFailed({ habit, date, command, write });
       return false;
     } finally {
       setPending(null);
@@ -119,9 +133,10 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
     state, logs, confirmed, pending, save,
     reload: () => setAttempt(n => n + 1),
     failedHabit: failed?.habit.id,
-    retry: failed && failed.date.slice(0, 7) === month
-      ? () => save(failed.habit, failed.date, failed.command) : undefined,
+    conflict: failed?.conflict,
+    retry: failed && !failed.conflict && failed.date.slice(0, 7) === month
+      ? () => save(failed.habit, failed.date, failed.command, failed.write) : undefined,
     undo: last && last.date.slice(0, 7) === month
-      ? () => save(last.habit, last.date, { kind: "undo", previous: last.previous }) : undefined,
+      ? () => save(last.habit, last.date, { kind: "undo", previous: last.previous }, last.write) : undefined,
   };
 }
