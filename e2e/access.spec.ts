@@ -1,0 +1,144 @@
+import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { isolated } from "./environment.mjs";
+
+const api = isolated.NEXT_PUBLIC_SUPABASE_URL;
+async function scenario(request: APIRequestContext, data = {}) {
+  await request.post(api + "/scenario", { data });
+}
+test.beforeEach(async ({ request }) => scenario(request));
+
+async function enter(page: Page, email = "test@example.com", route = "/login") {
+  await page.goto(route);
+  await page.locator('[name="email"]').fill(email);
+  await page.locator('[name="password"]').fill("test-pass");
+  await page.locator('[name="password"]').press("Enter");
+}
+
+async function followEmail(page: Page, request: APIRequestContext) {
+  const { link } = await (await request.get(api)).json();
+  const url = new URL(link);
+  expect(url.href).toBe(isolated.NEXT_PUBLIC_SITE_URL + "/auth/callback");
+  url.searchParams.set("code", "valid");
+  await page.goto(url.href);
+}
+
+test("R10 · confirmación pendiente y reenvío", async ({ page, request }) => {
+  await enter(page, "pending@example.com", "/registro");
+  await expect(page.getByText(/Revisa tu correo y abre/)).toBeVisible();
+  await page.getByRole("button", { name: "Reenviar confirmación" }).click();
+  await expect(page.getByText(/nuevo enlace/)).toBeVisible();
+  await followEmail(page, request);
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+});
+
+test("R10 · registro directo, navegación y cierre de sesión", async ({ page, request }) => {
+  await enter(page, "direct@example.com", "/registro");
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+  for (const name of ["Hábitos", "Informes", "Ajustes"]) {
+    await page.getByRole("tab", { name }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await scenario(request, { failLogout: true });
+  await page.getByRole("button", { name: "Salir" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "No se pudo confirmar" })).toBeVisible();
+  await expect(page).toHaveURL(/error=logout/);
+  await scenario(request);
+  await enter(page);
+  await page.getByRole("button", { name: "Salir" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/hoy");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("R10 · Google cancelado y reintento con sesión válida", async ({ page, request }) => {
+  await scenario(request, { denyGoogle: true });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Continuar con Google" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Google" })).toBeVisible();
+  await scenario(request);
+  await page.getByRole("button", { name: "Continuar con Google" }).click();
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+});
+
+test("R10 · enlace vencido y recuperación", async ({ page, request }) => {
+  await page.goto("/login?mode=recovery");
+  await page.locator('[name="email"]').fill("test@example.com");
+  await page.getByRole("button", { name: /Enviar enlace/ }).click();
+  await expect(page.getByText(/Si existe una cuenta/)).toBeVisible();
+  await page.goto("/auth/callback?code=expired");
+  await expect(page.getByRole("alert").filter({ hasText: "venció" })).toBeVisible();
+  await page.locator('[name="email"]').fill("test@example.com");
+  await page.getByRole("button", { name: /Enviar enlace/ }).click();
+  await expect(page.getByText(/Si existe una cuenta/)).toBeVisible();
+  await followEmail(page, request);
+  await expect(page).toHaveURL(/\/auth\/reset$/);
+  await page.locator('[name="password"]').fill("new-test-pass");
+  await page.locator('[name="confirm"]').fill("new-test-pass");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+  expect((await (await request.get(api)).json()).passwordChanged).toBe(true);
+});
+
+test("R11 · lectura fallida y cuenta vacía", async ({ page, request }) => {
+  await scenario(request, { failRead: true });
+  await enter(page);
+  await expect(page.getByRole("alert").filter({ hasText: "No se pudieron cargar" })).toBeVisible();
+  await expect(page.getByText("Nada para hoy")).toHaveCount(0);
+  await scenario(request);
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+});
+
+test("R11 · edición y borrado fallidos conservan el hábito", async ({ page, request }) => {
+  await scenario(request, { failWrite: true, populated: true });
+  await enter(page);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/habitos");
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  await page.locator('input[name="name"]').fill("Lectura");
+  await page.locator('input[name="name"]').press("Enter");
+  await expect(page.getByText("No se pudo guardar.")).toBeVisible();
+  await expect(page.locator('input[name="name"]')).toHaveValue("Lectura");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Eliminar hábito" }).click();
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(page.getByText(/No se pudo eliminar/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Leer", { exact: true })).toBeVisible();
+});
+
+test("R11 · una actualización fallida conserva la vista de la cuenta", async ({ page, request }) => {
+  await scenario(request, { populated: true });
+  await enter(page);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/habitos");
+  await scenario(request, { populated: true, failRead: true });
+  await page.getByRole("button", { name: "Eliminar hábito" }).click();
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(page.getByText(/No se pudieron cargar/)).toBeVisible();
+  await expect(page.getByText("Leer", { exact: true }).first()).toBeVisible();
+  await scenario(request);
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("Sin hábitos por aquí")).toBeVisible();
+});
+
+test("R10 · móvil en inglés, tema oscuro y teclado", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await context.addCookies([{ name: "habits-lang", value: "en", url: isolated.NEXT_PUBLIC_SITE_URL }]);
+  await page.goto("/login");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("link", { name: "Forgot your password?" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Send recovery link" })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("R10 · la sesión renovada persiste en la siguiente visita", async ({ page, request }) => {
+  await scenario(request, { renewSession: true });
+  await enter(page);
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+  expect((await (await request.get(api)).json()).refreshes).toBe(1);
+  await page.reload();
+  await expect(page.getByText("Nada para hoy")).toBeVisible();
+  expect((await (await request.get(api)).json()).refreshes).toBe(1);
+});

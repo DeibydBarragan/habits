@@ -3,7 +3,6 @@
 import { AppNav } from "@/components/app-nav";
 import { LanguageProvider } from "@/components/language";
 import { MotionProvider } from "@/components/animated";
-import { signOut } from "@/actions/auth";
 import type { Lang } from "@/lib/i18n/dictionaries";
 
 export function AppShell({
@@ -21,7 +20,7 @@ export function AppShell({
   return (
     <LanguageProvider lang={lang}>
       <MotionProvider>
-        <AppNav name={name} onSignOut={() => signOut()} containerClass={containerClass} />
+        <AppNav name={name} containerClass={containerClass} />
         <main
           id="main-content"
           className={`mx-auto flex w-full flex-col gap-5 px-4 sm:px-6 py-6 ${containerClass}`}

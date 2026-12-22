@@ -1,45 +1,26 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useJournal, useLocalDay } from "./use-journal";
-import { JournalNotice } from "./journal-notice";
-import { Button, Card, ProgressBar, Spinner } from "@heroui/react";
-import { BarChart3, Clock, Layers, PieChart, Workflow } from "lucide-react";
+import { Button, Card, ProgressBar } from "@heroui/react";
+import { BarChart3, Layers, PieChart, Workflow } from "lucide-react";
 import { useLang } from "@/components/language";
 import { FadeIn } from "@/components/animated";
-import { StreakBadge } from "@/components/streak-badge";
-import { AppTooltip } from "@/components/app-tooltip";
+import { AppTooltip } from "./app-tooltip";
+import { ReportCalendar } from "./report-calendar";
+import { ReportChart } from "./report-chart";
+import { HabitSummary, ChainSummary } from "./report-summary";
+import { formatChainTime } from "./format-chain-time";
 const SearchableSelect = dynamic(
   () => import("@/components/searchable-select").then((m) => m.SearchableSelect),
   { ssr: false }
 );
 import { CategoryIcon } from "@/components/category-icon";
 import { buildHabitChains, computeChainStats } from "@/lib/chains";
-import { canEditDay, type Habit, type HabitCategory, type HabitLog } from "@/lib/types";
+import { type Habit, type HabitCategory, type HabitLog } from "@/lib/types";
 import { habitStreak } from "@/lib/streak";
-import { habitRate30, habitDay, chainDay } from "@/lib/domain/daily";
-
-function monthGrid(year: number, month: number) {
-  const first = new Date(year, month - 1, 1);
-  const startIsoDay = (first.getDay() + 6) % 7; // 0=lun
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const cells: (string | null)[] = [];
-  for (let i = 0; i < startIsoDay; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) {
-    cells.push(`${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
-  }
-  return cells;
-}
-
-function formatChainTime(timeVal: string | null | undefined, t: ReturnType<typeof useLang>["t"]) {
-  if (!timeVal) return null;
-  if (timeVal === "morning") return `🌅 ${t.views.morning}`;
-  if (timeVal === "afternoon") return `☀️ ${t.views.afternoon}`;
-  if (timeVal === "night") return `🌙 ${t.views.night}`;
-  if (timeVal === "anytime") return t.views.anytime;
-  return `⏰ ${timeVal}`;
-}
+import { habitRate30 } from "@/lib/domain/daily";
 
 type Props = {
   habits: Habit[];
@@ -49,25 +30,13 @@ type Props = {
   today: string;
 };
 
-function useNoTooltips() {
-  const [noTip, setNoTip] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px), (pointer: coarse)");
-    const update = () => setNoTip(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return noTip;
-}
-
 export function ReportsClient(props: Props) {
   const today = useLocalDay(props.today, props.timeZone);
   return <ReportsSession key={(props.habits[0]?.user_id ?? "") + today} {...props} today={today} />;
 }
 
 function ReportsSession({ habits, categories, logsByHabit: base = new Map(), today }: Props) {
-  const { lang, t } = useLang();
+  const { t } = useLang();
   const [reportMode, setReportMode] = useState<"habits" | "chains">("habits");
 
   // All chains
@@ -78,7 +47,6 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
   const [selChainId, setSelChainId] = useState<string>(chains[0]?.id ?? "");
 
   const [view, setView] = useState<"bar" | "pie">("bar");
-  const noTooltips = useNoTooltips();
   const [ym, setYm] = useState({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) });
   const month = ym.y + "-" + String(ym.m).padStart(2, "0");
   const journal = useJournal(habits[0]?.user_id ?? "", today, month, base);
@@ -132,35 +100,15 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
   const [expanded, setExpanded] = useState("");
   const viewKey = reportMode + selHabitId + selChainId;
   const showAllGlobals = expanded === viewKey;
-  const cells = monthGrid(ym.y, ym.m);
-  const logMap = logsByHabit.get(habit?.id);
-
-  function cycleDay(date: string) {
-    if (!habit || journal.pending || journal.state !== "ready" || !canEditDay(habit, date, today)) return;
-    const row = logMap?.get(date);
-    const status = row?.partial ? undefined : row?.status;
-    void journal.save(habit, date, status === "missed" ? { kind: "clear" } :
-      { kind: "mark", status: status === "done" ? "missed" : "done" });
-  }
-
-  function dayLabel(date: string): string {
-    return new Date(date + "T12:00:00").toLocaleDateString(lang === "es" ? "es-ES" : "en-US", {
-      day: "numeric",
-      month: "short",
-    });
-  }
-
-  // Common pie radius
-  const R = 44;
-  const C = 2 * Math.PI * R;
-
   // Active item stats
   const activeColor = reportMode === "habits" ? (habit?.color ?? "#3b82f6") : (chain?.habits[0]?.color ?? "#6366f1");
   const activeDone = reportMode === "habits" ? habitRate.done : (chainStats?.completedDays ?? 0);
   const activeTotal = reportMode === "habits" ? habitRate.total : (chainStats?.activeDays ?? 0);
   const activePct = reportMode === "habits" ? habitRate.pct : (chainStats?.rate30d ?? 0);
   const activeMiss = Math.max(0, activeTotal - activeDone);
-  const doneFrac = activeTotal ? activeDone / activeTotal : 0;
+  const chart = <ReportChart view={view} activeColor={activeColor} activeDone={activeDone}
+    activeTotal={activeTotal} activePct={activePct} />;
+  const calendar = { journal, today, ym, setYm };
 
   return (
     <div className="flex flex-col gap-5">
@@ -267,51 +215,7 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
           <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
             {/* Left: Stats & Charts */}
             <div className="flex-1 min-w-0 flex flex-col gap-4 w-full">
-              {/* Quick Metrics */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <Card className="rounded-2xl bg-surface border border-border/50">
-                  <Card.Content className="p-4 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.rate30}</span>
-                        <span className="text-sm font-bold tabular-nums" style={{ color: habit.color }}>{habitRate.total ? habitRate.pct + "%" : t.reports.noData}</span>
-                      </div>
-                      <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
-                        {habitRate.done} <span className="text-sm font-normal text-muted">/ {habitRate.total} {t.reports.total}</span>
-                      </p>
-                    </div>
-                    {habit.tracking_mode === "count" && habitRate.avg != null && (
-                      <p className="mt-2 text-xs text-muted tabular-nums">
-                        {t.reports.avg}: <span className="font-semibold text-foreground">{habitRate.avg.toFixed(1)} {habit.unit ?? ""}</span>
-                      </p>
-                    )}
-                  </Card.Content>
-                </Card>
-
-                <Card className="rounded-2xl bg-surface border border-border/50">
-                  <Card.Content className="p-4 flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.current}</span>
-                      {streak && <StreakBadge streak={streak} kind={habit.type} />}
-                    </div>
-                    <div className="mt-2 flex items-baseline gap-4">
-                      <div>
-                        <p className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                          {streak?.current ?? 0}
-                        </p>
-                        <p className="text-[11px] text-muted">{t.reports.current}</p>
-                      </div>
-                      <div className="border-l border-border/40 pl-4">
-                        <p className="text-2xl font-bold tracking-tight tabular-nums text-muted">
-                          {streak?.best ?? 0}
-                        </p>
-                        <p className="text-[11px] text-muted">{t.reports.best}</p>
-                      </div>
-                    </div>
-                  </Card.Content>
-                </Card>
-              </div>
-
+              <HabitSummary habit={habit} habitRate={habitRate} streak={streak} />
               {/* Chart Breakdown */}
               <Card className="rounded-2xl bg-surface border border-border/50">
                 <Card.Content className="p-5">
@@ -321,49 +225,7 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
                       {t.today.done}: <span className="text-foreground font-semibold">{habitRate.done}</span> · {t.today.missed}: <span className="text-foreground font-semibold">{activeMiss}</span>
                     </span>
                   </div>
-                  {habitRate.total === 0 ? (
-                    <p className="text-sm text-muted py-2">{t.reports.empty}</p>
-                  ) : view === "bar" ? (
-                    <div className="space-y-2 py-1">
-                      <ProgressBar value={habitRate.pct}>
-                        <ProgressBar.Track className="h-3.5 rounded-full bg-default/20">
-                          <ProgressBar.Fill style={{ background: habit.color, width: `${habitRate.pct}%` }} className="rounded-full" />
-                        </ProgressBar.Track>
-                      </ProgressBar>
-                      <div className="flex justify-between text-xs text-muted">
-                        <span>0%</span>
-                        <span className="font-semibold text-foreground">{habitRate.pct}%</span>
-                        <span>100%</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-6 py-2">
-                      <svg width="100" height="100" viewBox="0 0 110 110" role="img" aria-label={`${habitRate.pct}%`} className="shrink-0">
-                        <circle cx="55" cy="55" r={R} fill="none" strokeWidth="12" className="stroke-default/20" />
-                        <circle
-                          cx="55"
-                          cy="55"
-                          r={R}
-                          fill="none"
-                          stroke={habit.color}
-                          strokeWidth="12"
-                          strokeLinecap="round"
-                          strokeDasharray={`${C * doneFrac} ${C}`}
-                          transform="rotate(-90 55 55)"
-                        />
-                      </svg>
-                      <div className="flex flex-col gap-2 text-xs tabular-nums">
-                        <div className="flex items-center gap-2">
-                          <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: habit.color }} />
-                          <span>{t.today.done}: <strong className="text-foreground">{habitRate.done}</strong> ({habitRate.pct}%)</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="h-3 w-3 rounded-full bg-danger shrink-0" />
-                          <span>{t.today.missed}: <strong className="text-foreground">{activeMiss}</strong> ({100 - habitRate.pct}%)</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {chart}
                 </Card.Content>
               </Card>
 
@@ -393,107 +255,14 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
                       className="mt-3 text-xs"
                       onPress={() => setExpanded(showAllGlobals ? "" : viewKey)}
                     >
-                      {showAllGlobals ? t.views.hideTrack : `Mostrar más (${globalHabitRates.length - 12}…)`}
+                      {showAllGlobals ? t.views.hideTrack : `${t.common.more} (${globalHabitRates.length - 12}…)`}
                     </Button>
                   )}
                 </Card.Content>
               </Card>
             </div>
 
-            {/* Right: Interactive Month Calendar */}
-            <div className="w-full lg:w-88 xl:w-96 shrink-0 lg:sticky lg:top-24">
-              <Card className="rounded-2xl bg-surface border border-border/50">
-                <Card.Content className="p-4 sm:p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <Button size="sm" variant="ghost" isDisabled={!!journal.pending || month <= "1000-01"} onPress={() => setYm((p) => (p.m === 1 ? { y: p.y - 1, m: 12 } : { y: p.y, m: p.m - 1 }))}>
-                      ‹ {t.reports.prev}
-                    </Button>
-                    <p className="text-sm font-semibold tabular-nums">{ym.m}/{ym.y}</p>
-                    <Button size="sm" variant="ghost" isDisabled={!!journal.pending || month >= today.slice(0, 7)} onPress={() => setYm((p) => (p.m === 12 ? { y: p.y + 1, m: 1 } : { y: p.y, m: p.m + 1 }))}>
-                      {t.reports.next} ›
-                    </Button>
-                  </div>
-                  {(journal.state !== "ready" || journal.failedHabit === habit?.id) &&
-                    <JournalNotice journal={journal} />}
-                  <div className="grid grid-cols-7 gap-1" role="group" aria-label={t.reports.editDay}>
-                    {journal.state === "ready" && cells.map((date, i) => {
-                      if (!date) return <span key={i} />;
-                      const l = logMap?.get(date);
-                      const active = canEditDay(habit, date, today);
-                      const isToday = date === today;
-                      const isSaving = journal.pending?.date === date && journal.pending.habitId === habit.id;
-                      const status = habitDay(habit, date, today, l);
-                      const statusLabel =
-                        status === "future" ? t.reports.future
-                        : status === "rest" ? t.habit.restDay
-                        : !l ? t.reports.clear
-                        : status === "progress" ? t.reports.progress
-                        : status === "done" ? t.today.done : t.today.missed;
-                      const dotClass =
-                        status === "done" ? ""
-                        : l && status === "missed" ? "bg-danger"
-                        : status === "rest" ? "border border-border"
-                        : "bg-default";
-                      const dayButton = (
-                        <button
-                          type="button"
-                          disabled={!active || !!journal.pending}
-                          onClick={() => cycleDay(date)}
-                          aria-label={`${dayLabel(date)}: ${statusLabel}`}
-                          aria-live="polite"
-                          className={`flex w-full h-full cursor-pointer items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!active ? "text-muted/40" : active && status === "done" ? "font-semibold text-white" : status === "progress" ? "bg-amber-500/15 text-amber-600" : l && status === "missed" ? "bg-danger/15 text-danger" : "bg-default text-muted hover:text-foreground"} ${isToday ? "ring-2 ring-accent" : ""}`}
-                          style={active && status === "done" ? { backgroundColor: habit.color } : undefined}
-                        >
-                          {isSaving ? <Spinner size="sm" color="current" aria-label={t.reports.editDay} /> : Number(date.slice(8))}
-                        </button>
-                      );
-                      if (noTooltips) {
-                        return (
-                          <span key={date} className="w-full aspect-square">
-                            {dayButton}
-                          </span>
-                        );
-                      }
-                      return (
-                        <AppTooltip
-                          key={date}
-                          content={
-                            <span className="flex items-center gap-1.5 text-xs tabular-nums">
-                              <span
-                                className={`h-2 w-2 rounded-full ${dotClass}`}
-                                style={status === "done" ? { backgroundColor: habit.color } : undefined}
-                              />
-                              {dayLabel(date)} · {statusLabel}
-                            </span>
-                          }
-                          className="w-full aspect-square"
-                        >
-                          {dayButton}
-                        </AppTooltip>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: habit.color }} />
-                      {t.today.done}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-danger" />
-                      {t.today.missed}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-default" />
-                      {t.reports.clear}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full border border-border" />
-                      {t.habit.restDay}
-                    </span>
-                  </div>
-                </Card.Content>
-              </Card>
-            </div>
+            <ReportCalendar {...calendar} habit={habit} />
           </div>
         )
       ) : (
@@ -510,55 +279,7 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
           <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
             {/* Left: Chain Stats & Charts */}
             <div className="flex-1 min-w-0 flex flex-col gap-4 w-full">
-              {/* Chain Quick Metrics */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <Card className="rounded-2xl bg-surface border border-border/50">
-                  <Card.Content className="p-4 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.rate30}</span>
-                        <span className="text-sm font-bold tabular-nums" style={{ color: activeColor }}>
-                          {chainStats?.activeDays ? chainStats.rate30d + "%" : t.reports.noData}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
-                        {chainStats?.completedDays ?? 0}{" "}
-                        <span className="text-sm font-normal text-muted">/ {chainStats?.activeDays ?? 0} {t.reports.total}</span>
-                      </p>
-                    </div>
-                    {chain.time && (
-                      <p className="mt-2 text-xs text-accent font-medium flex items-center gap-1">
-                        <Clock size={12} />
-                        <span>{formatChainTime(chain.time, t)}</span>
-                      </p>
-                    )}
-                  </Card.Content>
-                </Card>
-
-                <Card className="rounded-2xl bg-surface border border-border/50">
-                  <Card.Content className="p-4 flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.current}</span>
-                      {chainStats && <StreakBadge streak={chainStats.streak} kind="build" />}
-                    </div>
-                    <div className="mt-2 flex items-baseline gap-4">
-                      <div>
-                        <p className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                          {chainStats?.streak?.current ?? 0}
-                        </p>
-                        <p className="text-[11px] text-muted">{t.reports.current}</p>
-                      </div>
-                      <div className="border-l border-border/40 pl-4">
-                        <p className="text-2xl font-bold tracking-tight tabular-nums text-muted">
-                          {chainStats?.streak?.best ?? 0}
-                        </p>
-                        <p className="text-[11px] text-muted">{t.reports.best}</p>
-                      </div>
-                    </div>
-                  </Card.Content>
-                </Card>
-              </div>
-
+              <ChainSummary chain={chain} chainStats={chainStats} activeColor={activeColor} />
               {/* Chain Visualization Breakdown Card */}
               <Card className="rounded-2xl bg-surface border border-border/50">
                 <Card.Content className="p-5">
@@ -593,49 +314,7 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
                     })}
                   </div>
 
-                  {activeTotal === 0 ? (
-                    <p className="text-sm text-muted py-2">{t.reports.empty}</p>
-                  ) : view === "bar" ? (
-                    <div className="space-y-2 py-1">
-                      <ProgressBar value={activePct}>
-                        <ProgressBar.Track className="h-3.5 rounded-full bg-default/20">
-                          <ProgressBar.Fill style={{ background: activeColor, width: `${activePct}%` }} className="rounded-full" />
-                        </ProgressBar.Track>
-                      </ProgressBar>
-                      <div className="flex justify-between text-xs text-muted">
-                        <span>0%</span>
-                        <span className="font-semibold text-foreground">{activePct}%</span>
-                        <span>100%</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-6 py-2">
-                      <svg width="100" height="100" viewBox="0 0 110 110" role="img" aria-label={`${activePct}%`} className="shrink-0">
-                        <circle cx="55" cy="55" r={R} fill="none" strokeWidth="12" className="stroke-default/20" />
-                        <circle
-                          cx="55"
-                          cy="55"
-                          r={R}
-                          fill="none"
-                          stroke={activeColor}
-                          strokeWidth="12"
-                          strokeLinecap="round"
-                          strokeDasharray={`${C * doneFrac} ${C}`}
-                          transform="rotate(-90 55 55)"
-                        />
-                      </svg>
-                      <div className="flex flex-col gap-2 text-xs tabular-nums">
-                        <div className="flex items-center gap-2">
-                          <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: activeColor }} />
-                          <span>{t.today.done}: <strong className="text-foreground">{activeDone}</strong> ({activePct}%)</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="h-3 w-3 rounded-full bg-danger shrink-0" />
-                          <span>{t.today.missed}: <strong className="text-foreground">{activeMiss}</strong> ({100 - activePct}%)</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {chart}
                 </Card.Content>
               </Card>
 
@@ -665,103 +344,14 @@ function ReportsSession({ habits, categories, logsByHabit: base = new Map(), tod
                       className="mt-3 text-xs"
                       onPress={() => setExpanded(showAllGlobals ? "" : viewKey)}
                     >
-                      {showAllGlobals ? t.views.hideTrack : `Mostrar más (${globalChainRates.length - 12}…)`}
+                      {showAllGlobals ? t.views.hideTrack : `${t.common.more} (${globalChainRates.length - 12}…)`}
                     </Button>
                   )}
                 </Card.Content>
               </Card>
             </div>
 
-            {/* Right: Chain Month Calendar */}
-            <div className="w-full lg:w-88 xl:w-96 shrink-0 lg:sticky lg:top-24">
-              <Card className="rounded-2xl bg-surface border border-border/50">
-                <Card.Content className="p-4 sm:p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <Button size="sm" variant="ghost" isDisabled={!!journal.pending || month <= "1000-01"} onPress={() => setYm((p) => (p.m === 1 ? { y: p.y - 1, m: 12 } : { y: p.y, m: p.m - 1 }))}>
-                      ‹ {t.reports.prev}
-                    </Button>
-                    <p className="text-sm font-semibold tabular-nums">{ym.m}/{ym.y}</p>
-                    <Button size="sm" variant="ghost" isDisabled={!!journal.pending || month >= today.slice(0, 7)} onPress={() => setYm((p) => (p.m === 12 ? { y: p.y + 1, m: 1 } : { y: p.y, m: p.m + 1 }))}>
-                      {t.reports.next} ›
-                    </Button>
-                  </div>
-                  {journal.state !== "ready" && <JournalNotice journal={journal} />}
-                  <div className="grid grid-cols-7 gap-1" role="group" aria-label={chain.name}>
-                    {journal.state === "ready" && cells.map((date, i) => {
-                      if (!date) return <span key={i} />;
-
-                      const isToday = date === today;
-                      const status = chainDay(chain.habits, logsByHabit, date, today);
-                      const isRest = status === "rest" || status === "future";
-                      const statusLabel =
-                        status === "done" ? t.views.chainCompleted
-                        : status === "missed" ? t.today.missed
-                        : status === "future" ? t.reports.future
-                        : status === "progress" ? t.reports.progress
-                        : status === "rest" ? t.habit.restDay : t.habit.pendingToday;
-
-                      const dotClass =
-                        status === "done" ? ""
-                        : status === "missed" ? "bg-danger"
-                        : status === "rest" ? "border border-border"
-                        : "bg-default";
-
-                      const dayCell = (
-                        <div
-                          aria-label={`${dayLabel(date)}: ${statusLabel}`}
-                          className={`flex w-full h-full select-none items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!isRest && status === "done" ? "font-semibold text-white" : status === "missed" ? "bg-danger/15 text-danger font-medium" : status === "rest" ? "text-muted/40" : "bg-default text-muted"} ${isToday ? "ring-2 ring-accent" : ""}`}
-                          style={status === "done" ? { backgroundColor: activeColor } : undefined}
-                        >
-                          {Number(date.slice(8))}
-                        </div>
-                      );
-                      if (noTooltips) {
-                        return (
-                          <span key={date} className="w-full aspect-square">
-                            {dayCell}
-                          </span>
-                        );
-                      }
-                      return (
-                        <AppTooltip
-                          key={date}
-                          content={
-                            <span className="flex items-center gap-1.5 text-xs tabular-nums">
-                              <span
-                                className={`h-2 w-2 rounded-full ${dotClass}`}
-                                style={status === "done" ? { backgroundColor: activeColor } : undefined}
-                              />
-                              {dayLabel(date)} · {statusLabel}
-                            </span>
-                          }
-                          className="w-full aspect-square"
-                        >
-                          {dayCell}
-                        </AppTooltip>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: activeColor }} />
-                      {t.views.chainCompleted}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-danger" />
-                      {t.today.missed}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-default" />
-                      {t.habit.pendingToday}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full border border-border" />
-                      {t.habit.restDay}
-                    </span>
-                  </div>
-                </Card.Content>
-              </Card>
-            </div>
+            <ReportCalendar {...calendar} chain={chain} />
           </div>
         )
       )}

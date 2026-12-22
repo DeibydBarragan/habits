@@ -1,0 +1,136 @@
+// Generated from supabase/schema.sql. Regenerate against the linked project when available.
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          name: string | null;
+          created_at: string | null;
+        };
+        Insert: {
+          id: string;
+          name?: string | null;
+          created_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
+        Relationships: [];
+      };
+      habit_categories: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          icon: string;
+          color: string;
+          created_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          icon?: string;
+          color?: string;
+          created_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["habit_categories"]["Insert"]>;
+        Relationships: [];
+      };
+      habits: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          type: string;
+          category_id: string | null;
+          color: string;
+          days_active: number[];
+          next_habit_id: string | null;
+          tracking_mode: string;
+          target_count: number | null;
+          unit: string | null;
+          counters: Json | null;
+          chain_name: string | null;
+          chain_time: string | null;
+          archived: boolean;
+          created_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          type: string;
+          category_id?: string | null;
+          color?: string;
+          days_active?: number[];
+          next_habit_id?: string | null;
+          tracking_mode?: string;
+          target_count?: number | null;
+          unit?: string | null;
+          counters?: Json | null;
+          chain_name?: string | null;
+          chain_time?: string | null;
+          archived?: boolean;
+          created_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["habits"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "habits_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "habit_categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "habits_next_habit_id_fkey";
+            columns: ["next_habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      habit_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          habit_id: string;
+          date: string;
+          status: string;
+          count: number | null;
+          counts: Json | null;
+          created_at: string | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          habit_id: string;
+          date: string;
+          status: string;
+          count?: number | null;
+          counts?: Json | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["habit_logs"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "habit_logs_habit_id_fkey";
+            columns: ["habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+    };
+    Views: Record<never, never>;
+    Functions: { delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined } };
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
+};

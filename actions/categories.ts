@@ -1,61 +1,37 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
-import { PALETTE_12 } from "@/lib/types";
+import { session, refreshHabits } from "@/lib/mutations";
+import { categorySchema, idSchema } from "@/lib/domain/validation";
+import type { ActionResult } from "@/lib/result";
 
-const hexRefine = (v: string) =>
-  (PALETTE_12 as readonly string[]).includes(v.toUpperCase()) ||
-  (PALETTE_12 as readonly string[]).includes(v);
-
-const categorySchema = z.object({
-  name: z.string().trim().min(1, "needName").max(40),
-  icon: z.string().trim().min(1).max(30),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(hexRefine, "bad color"),
-});
-
-export async function createCategory(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+async function saveCategory(form: FormData, id?: string): Promise<ActionResult> {
+  const parsed = categorySchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].path[0] === "name" ? "needName" : "saveFail" };
+  const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const parsed = categorySchema.safeParse({
-    name: String(formData.get("name") ?? ""),
-    icon: String(formData.get("icon") ?? "other"),
-    color: String(formData.get("color") ?? "#64748B"),
-  });
-  if (!parsed.success) return { error: "needName" };
-  const { error } = await supabase.from("habit_categories").insert({
-    user_id: user.id, ...parsed.data,
-  });
-  if (error) {
-    if (error.code === "23505") return { error: "catExists" };
-    return { error: "saveFail" };
-  }
-  revalidatePath("/habitos");
-  revalidatePath("/hoy");
-  return {};
+  const query = id
+    ? db.from("habit_categories").update(parsed.data).eq("id", id).eq("user_id", user.id)
+    : db.from("habit_categories").insert({ user_id: user.id, ...parsed.data });
+  const { data, error } = await query.select("id").single();
+  if (error || !data) return { error: error?.code === "23505" ? "catExists" : "saveFail" };
+  return refreshHabits();
 }
 
-export async function updateCategory(id: string, formData: FormData) {
-  const supabase = await createClient();
-  const parsed = categorySchema.safeParse({
-    name: String(formData.get("name") ?? ""),
-    icon: String(formData.get("icon") ?? "other"),
-    color: String(formData.get("color") ?? "#64748B"),
-  });
-  if (!parsed.success) return { error: "needName" };
-  const { error } = await supabase.from("habit_categories").update(parsed.data).eq("id", id);
-  if (error) {
-    if (error.code === "23505") return { error: "catExists" };
-    return { error: "saveFail" };
-  }
-  revalidatePath("/habitos");
-  return {};
+export async function createCategory(form: FormData) {
+  return saveCategory(form);
 }
 
-export async function deleteCategory(id: string) {
-  const supabase = await createClient();
-  await supabase.from("habit_categories").delete().eq("id", id);
-  revalidatePath("/habitos");
+export async function updateCategory(id: string, form: FormData): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return { error: "saveFail" };
+  return saveCategory(form, id);
+}
+
+export async function deleteCategory(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return { error: "removeFail" };
+  const { db, user } = await session();
+  if (!user) return { error: "auth" };
+  const { data, error } = await db.from("habit_categories").delete()
+    .eq("id", id).eq("user_id", user.id).select("id").single();
+  if (error || !data) return { error: "removeFail" };
+  return refreshHabits();
 }

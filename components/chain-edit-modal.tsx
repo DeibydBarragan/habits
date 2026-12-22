@@ -5,6 +5,7 @@ import { Button, Input, Label, Spinner, TextField, toast } from "@heroui/react";
 import { Clock, Sun, Sunrise, Moon, Sparkles } from "lucide-react";
 import { useLang } from "@/components/language";
 import { GlassModal } from "@/components/glass-modal";
+import { attempt } from "@/lib/result";
 import { updateChainMetadata } from "@/actions/habits";
 
 type Props = {
@@ -52,11 +53,11 @@ export function ChainEditModal({
         finalTime = timeMode;
       }
 
-      const res = await updateChainMetadata(headHabitId, name.trim() || null, finalTime);
+      const res = await attempt(updateChainMetadata(headHabitId, name.trim() || null, finalTime));
       if (res?.error) {
-        toast.danger(t.errors.saveFail);
+        toast.danger(t.errors[res.error]);
       } else {
-        toast.success("Cadena guardada ✓");
+        toast.success(t.access.chainSaved);
         onSuccess?.();
         onClose();
       }

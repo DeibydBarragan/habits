@@ -1,17 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { decodeHabit, idSchema } from "@/lib/domain/validation";
 import { createClient } from "@/lib/supabase/server";
 import { getServerCalendar } from "@/lib/date-server";
-import { canEditDay, habitStart, isISODate, type Habit, type HabitLog } from "@/lib/types";
+import { canEditDay, isISODate, type HabitLog } from "@/lib/types";
 import { applyCommand, commandSchema, decodeLog, encodeCounts, snapshot, type LogCommand, type LogValue } from "@/lib/domain/logs";
 
 export async function changeLog(habitId: string, date: string, command: LogCommand): Promise<
   { error: "auth" | "saveFail" } | { row: HabitLog | null; previous: LogValue | null }
 > {
   const parsed = commandSchema.safeParse(command);
-  if (!parsed.success || !z.uuid().safeParse(habitId) || !isISODate(date)) return { error: "saveFail" };
+  if (!parsed.success || !idSchema.safeParse(habitId).success || !isISODate(date)) return { error: "saveFail" };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "auth" };
@@ -19,7 +19,7 @@ export async function changeLog(habitId: string, date: string, command: LogComma
   const { data, error } = await supabase.from("habits").select("*")
     .eq("id", habitId).eq("user_id", user.id).maybeSingle();
   if (error || !data) return { error: "saveFail" };
-  const habit: Habit = { ...data, starts_on: habitStart(data, timeZone) };
+  const habit = decodeHabit(data, timeZone);
   if (!canEditDay(habit, date, today)) return { error: "saveFail" };
 
   const where = { user_id: user.id, habit_id: habitId, date };

@@ -1,50 +1,45 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { dictionaries } from "@/lib/i18n/dictionaries";
-import { getLang } from "@/lib/i18n/server";
+import { session, refreshHabits } from "@/lib/mutations";
+import { profileName, passwordSchema } from "@/lib/domain/validation";
+import type { ActionResult } from "@/lib/result";
 
-export async function updateProfile(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+export async function updateProfile(form: FormData): Promise<ActionResult> {
+  const name = profileName.safeParse(form.get("name"));
+  if (!name.success) return { error: "needName" };
+  const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const name = String(formData.get("name") ?? "").trim();
-  if (!name) return { error: "needName" };
-  const { error } = await supabase.from("profiles").update({ name }).eq("id", user.id);
-  if (error) return { error: "saveFail" };
+  const { data, error } = await db.from("profiles").update({ name: name.data })
+    .eq("id", user.id).select("id").single();
+  if (error || !data) return { error: "saveFail" };
   revalidatePath("/ajustes");
-  return {};
+  return refreshHabits();
 }
 
-export async function resetStreaks() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+export async function resetStreaks(): Promise<ActionResult> {
+  const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const { error } = await supabase.from("habit_logs").delete().eq("user_id", user.id);
-  if (error) return { error: "saveFail" };
-  revalidatePath("/hoy");
-  revalidatePath("/informes");
-  return {};
+  const { error, count } = await db.from("habit_logs").delete({ count: "exact" }).eq("user_id", user.id);
+  if (error || !count) return { error: "removeFail" };
+  return refreshHabits();
 }
 
-export async function setPassword(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+export async function setPassword(form: FormData): Promise<ActionResult> {
+  const password = passwordSchema.safeParse(form.get("password"));
+  if (!password.success) return { error: "passTooShort" };
+  const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const t = dictionaries[await getLang()];
-  const password = String(formData.get("password") ?? "");
-  if (password.length < 6) return { error: t.errors.passTooShort };
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: t.errors.saveFail };
-  return {};
+  const { error, data } = await db.auth.updateUser({ password: password.data });
+  if (error || data.user?.id !== user.id) return { error: "saveFail" };
+  return { ok: true };
 }
 
-export async function deleteAccount() {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("delete_my_account");
+export async function deleteAccount(): Promise<ActionResult> {
+  const { db, user } = await session();
+  if (!user) return { error: "auth" };
+  const { error } = await db.rpc("delete_my_account");
   if (error) return { error: "deleteFail" };
-  await supabase.auth.signOut();
-  redirect("/login");
+  const result = await db.auth.signOut({ scope: "local" });
+  return result.error ? { error: "logout" } : { ok: true };
 }

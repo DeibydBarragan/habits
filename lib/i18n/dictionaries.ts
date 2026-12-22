@@ -205,7 +205,20 @@ const es = {
     passMismatch: "Las contraseñas no coinciden.",
     passSaved: "Contraseña guardada ✓",
   },
+  access: {
+    forgot: "¿Olvidaste tu contraseña?", send: "Enviar enlace de recuperación", back: "Volver a entrar",
+    sent: "Si existe una cuenta con ese correo, revisa tu bandeja y abre el enlace en este navegador.",
+    pending: "Revisa tu correo y abre el enlace de confirmación en este navegador.",
+    resend: "Reenviar confirmación", resent: "Revisa tu correo para encontrar el nuevo enlace.",
+    reset: "Elige una contraseña nueva", change: "Guardar contraseña", confirm: "Confirma tu correo",
+    chainSaved: "Cadena guardada",
+  },
   errors: {
+    auth: "Vuelve a iniciar sesión para continuar.", removeFail: "No se pudo eliminar. Vuelve a intentarlo.",
+    expired: "El enlace venció o no es válido. Solicita otro.",
+    google: "No se pudo entrar con Google. Inténtalo de nuevo o usa tu correo.",
+    logout: "No se pudo confirmar el cierre en el servidor. La sesión local se cerró.",
+    accessFail: "No se pudo completar la solicitud. Revisa los datos y vuelve a intentarlo.",
     badCreds: "Correo o contraseña incorrectos.",
     needName: "Escribe un nombre.",
     needCategory: "Elige una categoría.",
@@ -243,6 +256,7 @@ const es = {
   common: {
     search: "Buscar…",
     all: "Todos",
+    more: "Mostrar más",
     filter: "Filtros",
   },
   views: {
@@ -502,7 +516,20 @@ const en: Dictionary = {
     passMismatch: "Passwords don't match.",
     passSaved: "Password saved ✓",
   },
+  access: {
+    forgot: "Forgot your password?", send: "Send recovery link", back: "Back to sign in",
+    sent: "If an account exists for this email, check your inbox and open the link in this browser.",
+    pending: "Check your email and open the confirmation link in this browser.",
+    resend: "Resend confirmation", resent: "Check your inbox for a new link.",
+    reset: "Choose a new password", change: "Save password", confirm: "Confirm your email",
+    chainSaved: "Chain saved",
+  },
   errors: {
+    auth: "Sign in again to continue.", removeFail: "Could not delete. Please try again.",
+    expired: "This link is invalid or expired. Request another one.",
+    google: "Could not sign in with Google. Try again or use your email.",
+    logout: "The server could not confirm sign-out. Your local session has ended.",
+    accessFail: "Could not complete the request. Check your details and try again.",
     badCreds: "Incorrect email or password.",
     needName: "Enter a name.",
     needCategory: "Choose a category.",
@@ -540,6 +567,7 @@ const en: Dictionary = {
   common: {
     search: "Search…",
     all: "All",
+    more: "Show more",
     filter: "Filters",
   },
   views: {

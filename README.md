@@ -20,6 +20,8 @@ Next.js (App Router + TypeScript) + HeroUI v3 + Tailwind v4 + lucide-react + fra
 
 ## Getting started
 
+Use Node.js 22.18.0 (`.nvmrc`) and npm. Install the locked dependency tree with `npm ci`. Inter is bundled by `@fontsource-variable/inter` under the [SIL Open Font License](public/inter-license.txt). Builds do not download fonts.
+
 1. Copy env and fill in your Supabase project:
    ```bash
    cp .env.example .env.local
@@ -29,8 +31,9 @@ Next.js (App Router + TypeScript) + HeroUI v3 + Tailwind v4 + lucide-react + fra
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    NEXT_PUBLIC_SITE_URL=http://localhost:3000
    ```
-2. Run `supabase/schema.sql` in Supabase → SQL Editor (profiles, habit_categories, habits, habit_logs, RLS, anti-cycle trigger, seed categories, `delete_my_account()`).
-3. Install and run:
+2. For a new database, run `supabase/schema.sql` in Supabase → SQL Editor (profiles, habit_categories, habits, habit_logs, RLS, anti-cycle trigger, seed categories, `delete_my_account()`).
+3. Enable email and optionally Google in Supabase Auth. Set the site URL, then allow the exact `/auth/callback` URL on each origin, including `http://localhost:3000/auth/callback` for development. Keep the default confirmation and recovery links that honor the redirect URL. Open each email link in the same browser that requested it so the PKCE verifier is available. Use only the public client key in `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+4. Install and run:
    ```bash
    npm ci
    npm run dev
@@ -42,6 +45,8 @@ Next.js (App Router + TypeScript) + HeroUI v3 + Tailwind v4 + lucide-react + fra
 | Route | What |
 |---|---|
 | `/` | Landing (redirects to `/hoy` when signed in) |
+| `/login`, `/registro` | Sign in, registration, resend and password recovery |
+| `/auth/callback`, `/auth/reset` | Session exchange and new password |
 | `/hoy` | Today's active habits + flashcard runner |
 | `/habitos` | Habits and categories CRUD |
 | `/informes` | Per-habit + global reports, editable heatmap |
@@ -62,17 +67,23 @@ Phase 1 uses the existing Supabase schema. A partial measurement is stored as `m
 
 ### Regression checks
 
-Run `npm test` for the R01–R09 scenarios in [the implementation plan](docs/PLAN_IMPLEMENTACION.md). Tests use fixed dates, React in jsdom and simulated Supabase responses. They never write to the configured Supabase instance.
+See [results for phases 1 and 2](docs/RESULTADOS_FASES_1_Y_2.md) and the [implementation plan](docs/PLAN_IMPLEMENTACION.md). Vitest covers the calculation rules, components and server actions. Playwright runs Chromium against a production Next.js build with a local Supabase HTTP double. Both suites use synthetic data.
 
-## Scripts
+## Quality checks
 
 ```bash
-npm run dev     # develop
-npm run build   # production build
-npm run start   # serve build
-npm run lint    # eslint
-npm test        # regression suite
+npm ci
+npm run lint
+npm run typecheck
+npm run test:unit
+npx playwright install chromium --only-shell
+npm run build:e2e
+npm run test:e2e
 ```
+
+Keep ports 43100 and 45432 free for Playwright. The isolated build replaces `.next` and points at loopback even if `.env.local` exists. Run `npm run build` again before `npm start` to serve a regular build. GitHub Actions runs the same checks on pushes and pull requests. The workflow needs no Supabase secrets.
+
+The database types in `lib/supabase/database.types.ts` describe the public schema. After changing it, regenerate the types from the intended project and check the JSON adapters in `lib/domain`.
 
 ## License
 

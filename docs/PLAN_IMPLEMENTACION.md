@@ -1,7 +1,8 @@
 # Habits · Plan de implementación
 
-**Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.  
-**Estado** · Fase 1 implementada localmente. Las casillas marcadas indican trabajo realizado. La validación con Supabase real y el despliegue quedan pendientes.
+**Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
+
+**Estado** · Fase 1 publicada en `main` en el commit `1fecd98`. Fase 2 implementada en `codex/fase-2`. Consultar [resultados, pruebas y límites de la validación](RESULTADOS_FASES_1_Y_2.md).
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -72,18 +73,18 @@ Estas reglas resuelven las ambigüedades detectadas y sirven de referencia para 
 - Se cubrieron R01–R09 con 20 pruebas en Vitest. Las pruebas de componentes montan React en jsdom y simulan las animaciones, los controles visuales y la red. Las pruebas de acciones usan respuestas simuladas de Supabase.
 - La marca de avance parcial se guarda en el JSON de contadores, sin cambios de esquema. Los registros existentes conservan su significado anterior.
 - Los calendarios antiguos se cargan por mes. Las rachas y récords siguen limitados a 180 fechas locales y se indica el comienzo de la ventana cuando corresponde.
-- Se adelantaron la fuente local y las correcciones de lint de 2.1 para verificar la compilación. La configuración de integración continua y el resto de la fase 2 permanecen pendientes.
+- Se adelantaron la fuente local y las correcciones de lint de 2.1 para verificar la compilación. La configuración de integración continua se añadió en la fase 2.
 - Antes de desplegar, repetir con una cuenta de pruebas el guardado, la edición histórica y el cambio de fecha en un navegador con conexión a Supabase. El control de concurrencia entre dispositivos sigue previsto para 3.2.
 
 ## Fase 2 · Simplificar el código y automatizar la calidad
 
 **Prioridad alta · 20–35 h.** Mantener Next.js, TypeScript, HeroUI y Supabase. Dividir el trabajo por flujo para poder comparar el comportamiento antes y después.
 
-- [ ] **2.1 · Hacer reproducible la compilación (3–5 h).** Documentar Node y la instalación con `npm ci`. Incluir Inter localmente con su licencia o usar una fuente del sistema. Resolver los 9 errores y 6 avisos de ESLint detectados en la revisión. Revisar las guías de la versión de Next instalada antes de modificar el código.
-- [ ] **2.2 · Tipar y validar las operaciones (4–7 h).** Generar tipos de Supabase. Compartir el procesamiento de creación y edición en `actions/habits.ts`. Unificar los esquemas Zod de hábitos, registros, perfil y horarios. Usar respuestas tipadas y mensajes traducibles. Comprobar usuario, propiedad, errores y filas afectadas.
-- [ ] **2.3 · Dividir los componentes (5–9 h).** Extraer de Hoy el navegador de fechas, la cola de tarjetas, los contadores y el historial de acciones. Separar filtros, tarjetas y categorías de Hábitos. Separar resumen, calendario y gráficos de Informes. Revisar los usos de `TodayChainView` y `CategoryQuickForm` antes de retirar código antiguo.
-- [ ] **2.4 · Completar el acceso a cuentas (4–7 h).** Distinguir registro con sesión y confirmación pendiente. Incluir reenvío, recuperación de contraseña, enlaces vencidos y errores de Google. Revisar el callback, la renovación de sesión y el cierre. Añadir estados recuperables a las rutas protegidas. Impedir confirmaciones engañosas cuando falla una acción.
-- [ ] **2.5 · Integración continua (4–7 h).** Crear scripts de tipos, pruebas unitarias y pruebas de extremo a extremo. Usar Playwright para los flujos con componentes asíncronos del servidor. Configurar GitHub Actions con instalación limpia, lint, tipos, pruebas, compilación y prueba básica de navegación sobre datos aislados.
+- [x] **2.1 · Hacer reproducible la compilación (3–5 h).** Documentar Node y la instalación con `npm ci`. Incluir Inter localmente con su licencia o usar una fuente del sistema. Resolver los 9 errores y 6 avisos de ESLint detectados en la revisión. Revisar las guías de la versión de Next instalada antes de modificar el código.
+- [x] **2.2 · Tipar y validar las operaciones (4–7 h).** Generar tipos de Supabase. Compartir el procesamiento de creación y edición en `actions/habits.ts`. Unificar los esquemas Zod de hábitos, registros, perfil y horarios. Usar respuestas tipadas y mensajes traducibles. Comprobar usuario, propiedad, errores y filas afectadas.
+- [x] **2.3 · Dividir los componentes (5–9 h).** Extraer de Hoy el navegador de fechas, la cola de tarjetas, los contadores y el historial de acciones. Separar filtros, tarjetas y categorías de Hábitos. Separar resumen, calendario y gráficos de Informes. Revisar los usos de `TodayChainView` y `CategoryQuickForm` antes de retirar código antiguo.
+- [x] **2.4 · Completar el acceso a cuentas (4–7 h).** Distinguir registro con sesión y confirmación pendiente. Incluir reenvío, recuperación de contraseña, enlaces vencidos y errores de Google. Revisar el callback, la renovación de sesión y el cierre. Añadir estados recuperables a las rutas protegidas. Impedir confirmaciones engañosas cuando falla una acción.
+- [x] **2.5 · Integración continua (4–7 h).** Crear scripts de tipos, pruebas unitarias y pruebas de extremo a extremo. Usar Playwright para los flujos con componentes asíncronos del servidor. Configurar GitHub Actions con instalación limpia, lint, tipos, pruebas, compilación y prueba básica de navegación sobre datos aislados.
 
 **Entrega y aceptación.** Una instalación limpia compila sin descargar fuentes externas. El control de calidad pasa sin errores ni advertencias. R10 y R11 pasan. Una consulta fallida muestra una opción de reintento y preserva los datos ya conocidos. El registro por correo funciona con y sin confirmación.
 
@@ -207,7 +208,7 @@ Estas reglas resuelven las ambigüedades detectadas y sirven de referencia para 
 
 ## Matriz de pruebas de aceptación
 
-Usar cuentas, fechas y datos sintéticos. Fijar un reloj local para que los resultados sean repetibles. Las pruebas de integración se ejecutan en un proyecto aislado con las migraciones aplicadas. R01–R09 tienen cobertura automatizada local. Los demás casos quedan pendientes de las siguientes entregas.
+Usar cuentas, fechas y datos sintéticos. Fijar un reloj local para que los resultados sean repetibles. Las pruebas de integración se ejecutan en un proyecto aislado con las migraciones aplicadas. R01–R11 tienen cobertura automatizada local con datos aislados. Los demás casos quedan pendientes de las siguientes entregas.
 
 | ID | Escenario | Resultado esperado | Prueba |
 |---|---|---|---|

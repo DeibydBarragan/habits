@@ -1,20 +1,30 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { Button, Tabs } from "@heroui/react";
+import { useTransition } from "react";
+import { signOut } from "@/actions/auth";
+import { attempt } from "@/lib/result";
+import { Button, Tabs, toast } from "@heroui/react";
 import { LanguageToggle, useLang } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function AppNav({
   name,
-  onSignOut,
   containerClass = "max-w-xl md:max-w-4xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1536px]",
 }: {
   name?: string | null;
-  onSignOut: () => void;
   containerClass?: string;
 }) {
   const { t } = useLang();
+  const [pending, startTransition] = useTransition();
+  function logout() {
+    startTransition(async () => {
+      const result = await attempt(signOut());
+      if (result.error === "logout") window.location.replace("/login?error=logout");
+      else if (result.error) toast.danger(t.errors.accessFail);
+      else window.location.replace("/login");
+    });
+  }
   const pathname = usePathname();
   const router = useRouter();
   const firstName = name?.trim().split(/\s+/)[0];
@@ -36,7 +46,7 @@ export function AppNav({
           <span className="mr-2 hidden max-w-[120px] truncate text-xs text-muted sm:block">{firstName}</span>
           <LanguageToggle />
           <ThemeToggle labelLight={t.themeToggle.toLight} labelDark={t.themeToggle.toDark} />
-          <Button variant="ghost" size="sm" onPress={() => onSignOut()}>
+          <Button variant="ghost" size="sm" onPress={logout} isDisabled={pending}>
             {t.nav.signOut}
           </Button>
         </div>

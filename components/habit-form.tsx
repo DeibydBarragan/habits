@@ -10,7 +10,7 @@ import {
   TextField,
 } from "@heroui/react";
 import { useLang } from "@/components/language";
-import { IconPicker } from "@/components/icon-picker";
+import { attempt } from "@/lib/result";
 const SearchableSelect = dynamic(
   () => import("@/components/searchable-select").then((m) => m.SearchableSelect),
   { ssr: false }
@@ -45,7 +45,7 @@ export function HabitForm({
   const [counters, setCounters] = useState<HabitCounter[]>(
     initial?.counters && initial.counters.length > 0 ? initial.counters : []
   );
-  const [catId, setCatId] = useState(initial?.category_id ?? categories[0]?.id ?? "");
+  const [catId, setCatId] = useState(initial ? initial.category_id ?? "" : categories[0]?.id ?? "");
   const [nextHabitId, setNextHabitId] = useState<string | null>(initial?.next_habit_id ?? null);
   const catColor = categories.find((c) => c.id === catId)?.color ?? PALETTE_12[7];
   const [color, setColor] = useState(initial?.color ?? catColor);
@@ -150,11 +150,9 @@ export function HabitForm({
 
     startTransition(async () => {
       setError(undefined);
-      const res = initial
-        ? await updateHabit(initial.id, fd)
-        : await createHabit(fd);
-      if (res?.error) {
-        setError(res.error === "cycle" ? t.errors.cycle : res.error === "needTarget" ? t.errors.needTarget : res.error === "needName" ? t.errors.needName : t.errors.saveFail);
+      const res = await attempt(initial ? updateHabit(initial.id, fd) : createHabit(fd));
+      if (res.error) {
+        setError(t.errors[res.error]);
       } else {
         onDone?.();
       }
@@ -162,7 +160,7 @@ export function HabitForm({
   }
 
   return (
-    <form action={handle} className="flex flex-col gap-4">
+    <form onSubmit={e => { e.preventDefault(); handle(new FormData(e.currentTarget)); }} className="flex flex-col gap-4">
       <TextField fullWidth isRequired name="name" defaultValue={initial?.name ?? ""}>
         <Label className="text-xs font-semibold">{t.habit.name}</Label>
         <Input
@@ -416,33 +414,6 @@ export function HabitForm({
           ) : initial ? t.habit.update : t.habit.create}
         </Button>
       </div>
-    </form>
-  );
-}
-
-export function CategoryQuickForm({ onDone }: { onDone?: () => void }) {
-  const { t } = useLang();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string>();
-  function handle(fd: FormData) {
-    startTransition(async () => {
-      const { createCategory } = await import("@/actions/categories");
-      const res = await createCategory(fd);
-      if (res?.error) setError(res.error === "catExists" ? t.errors.catExists : t.errors.saveFail);
-      else onDone?.();
-    });
-  }
-  return (
-    <form action={handle} className="flex flex-col gap-3">
-      <TextField fullWidth isRequired name="name">
-        <Label className="text-xs font-semibold">{t.categories.name}</Label>
-        <Input placeholder={t.categories.newPh} spellCheck={false} className="mt-1 rounded-xl glass-input" />
-      </TextField>
-      <IconPicker label={t.categories.icon} />
-      {error && <p className="text-sm text-danger">{error}</p>}
-      <Button variant="primary" type="submit" isDisabled={pending} className="rounded-xl font-semibold shadow-xs">
-        {pending ? <span className="flex items-center gap-2"><Spinner size="sm" color="current" />{t.categories.saving}</span> : t.categories.add}
-      </Button>
     </form>
   );
 }

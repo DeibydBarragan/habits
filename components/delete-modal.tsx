@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { Button, Spinner } from "@heroui/react";
 import { useLang } from "@/components/language";
+import { attempt, type ActionResult } from "@/lib/result";
 import { GlassModal } from "@/components/glass-modal";
 
 /** Confirmación destructiva dedicada con glassmorphism estilo flashcard */
@@ -16,15 +17,21 @@ export function DeleteModal({
   title: string;
   message: string;
   ariaLabel: string;
-  onConfirm: () => Promise<void>;
+  onConfirm: () => Promise<ActionResult>;
 }) {
   const { t } = useLang();
   const [isOpen, setIsOpen] = useState(false);
+  const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
   const handleConfirm = () => {
     startTransition(async () => {
-      await onConfirm();
+      setError("");
+      const result = await attempt(onConfirm());
+      if (result.error) {
+        setError(t.errors[result.error]);
+        return;
+      }
       setIsOpen(false);
     });
   };
@@ -36,7 +43,7 @@ export function DeleteModal({
         size="sm"
         isIconOnly
         aria-label={ariaLabel}
-        onPress={() => setIsOpen(true)}
+        onPress={() => { setError(""); setIsOpen(true); }}
         className="h-8 w-8 rounded-xl text-muted hover:text-danger hover:bg-danger/10 transition-colors"
       >
         <X size={15} />
@@ -64,7 +71,7 @@ export function DeleteModal({
             </p>
           </div>
 
-          {/* Action Buttons */}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex items-center gap-3 w-full pt-3">
             <Button
               fullWidth

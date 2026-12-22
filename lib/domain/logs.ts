@@ -5,11 +5,12 @@ import type { Habit, HabitLog } from "@/lib/types";
 // Legacy SQL supports only done/missed. Keep the partial flag in the existing
 // JSONB payload, separate from numeric counter values at the storage boundary.
 export const PARTIAL_KEY = "__habits_partial_v1";
-export function decodeLog(row: HabitLog): HabitLog {
-  const counts = { ...row.counts };
+export function decodeLog(row: Omit<HabitLog, "status" | "counts"> & { status: string; counts?: unknown }): HabitLog {
+  const status = valueSchema.shape.status.parse(row.status);
+  const counts = z.record(z.string(), quantity).parse(row.counts ?? {});
   const partial = row.status === "missed" && counts[PARTIAL_KEY] === 1;
   delete counts[PARTIAL_KEY];
-  return { ...row, counts, partial };
+  return { ...row, status, counts, partial };
 }
 
 export function encodeCounts(log: LogValue) {

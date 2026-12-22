@@ -5,6 +5,7 @@ import { Pencil, User } from "lucide-react";
 import { Button, Card, Input, Label, Spinner, TextField, toast, useOverlayState } from "@heroui/react";
 import { useLang } from "@/components/language";
 import { GlassModal } from "@/components/glass-modal";
+import { attempt } from "@/lib/result";
 import { updateProfile, resetStreaks, deleteAccount, setPassword } from "@/actions/account";
 
 export function SettingsClient({ name, email, hasPassword }: { name: string | null; email: string | null; hasPassword: boolean }) {
@@ -12,6 +13,19 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
   const nameModal = useOverlayState();
   const [confirmReset, setConfirmReset] = useState(false);
   const [delText, setDelText] = useState("");
+
+  const [busy, startAction] = useTransition();
+  const [failure, setFailure] = useState("");
+  function runDangerAction(action: "reset" | "delete") {
+    setFailure("");
+    startAction(async () => {
+      const result = await attempt(action === "reset" ? resetStreaks() : deleteAccount());
+      if (result.error === "logout") window.location.replace("/login?error=logout");
+      else if (result.error) setFailure(t.errors[result.error]);
+      else if (action === "delete") window.location.replace("/login");
+      else setConfirmReset(false);
+    });
+  }
 
   const canDelete = delText.trim().toLowerCase() === t.settings.deletePhrase.toLowerCase();
 
@@ -63,6 +77,7 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
       <Card className="rounded-2xl border border-danger/30 bg-danger/5 backdrop-blur-md shadow-xs">
         <Card.Content className="p-5">
           <p className="text-sm font-semibold text-danger">{t.settings.danger}</p>
+          {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
           {!confirmReset ? (
             <Button
               variant="danger-soft"
@@ -82,10 +97,8 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
                   variant="danger"
                   size="sm"
                   className="rounded-lg"
-                  onPress={async () => {
-                    await resetStreaks();
-                    setConfirmReset(false);
-                  }}
+                  isDisabled={busy}
+                  onPress={() => runDangerAction("reset")}
                 >
                   {t.del.confirm}
                 </Button>
@@ -104,12 +117,12 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
                 className="mt-1 rounded-xl bg-surface/50 dark:bg-zinc-900/50 border-border/60"
               />
             </TextField>
-            <form action={async () => { await deleteAccount(); }} className="mt-3">
+            <form action={() => runDangerAction("delete")} className="mt-3">
               <Button
                 variant="danger"
                 type="submit"
                 className="rounded-xl"
-                isDisabled={!canDelete}
+                isDisabled={!canDelete || busy}
               >
                 {t.settings.deleteTitle}
               </Button>
@@ -121,7 +134,7 @@ export function SettingsClient({ name, email, hasPassword }: { name: string | nu
   );
 }
 
-function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
+export function PasswordForm({ hasPassword, recovery = false }: { hasPassword: boolean; recovery?: boolean }) {
   const { t } = useLang();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
@@ -135,8 +148,9 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
     }
     startTransition(async () => {
       setError(undefined);
-      const res = await setPassword(fd);
-      if (res?.error) setError(res.error);
+      const res = await attempt(setPassword(fd));
+      if (res.error) setError(t.errors[res.error]);
+      else if (recovery) window.location.replace("/hoy");
       else {
         toast.success(t.settings.passSaved);
         (document.getElementById("password-form") as HTMLFormElement | null)?.reset();
@@ -145,10 +159,10 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   }
 
   return (
-    <form id="password-form" action={handle} className="flex flex-col gap-4">
+    <form id="password-form" onSubmit={e => { e.preventDefault(); handle(new FormData(e.currentTarget)); }} className="flex flex-col gap-4">
       <div>
         <p className="text-sm font-semibold">
-          {hasPassword ? t.settings.changePassword : t.settings.createPassword}
+          {recovery ? "" : hasPassword ? t.settings.changePassword : t.settings.createPassword}
         </p>
         {!hasPassword && (
           <p className="mt-1 text-xs text-muted">{t.settings.createPasswordHint}</p>
@@ -188,7 +202,7 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
               <Spinner size="sm" color="current" /> {t.settings.saving}
             </span>
           ) : (
-            t.settings.save
+            recovery ? t.access.change : t.settings.save
           )}
         </Button>
       </div>
@@ -204,8 +218,8 @@ function NameForm({ current, onDone }: { current: string; onDone: () => void }) 
   function handle(fd: FormData) {
     startTransition(async () => {
       setError(undefined);
-      const res = await updateProfile(fd);
-      if (res?.error) setError(res.error === "needName" ? t.errors.needName : t.errors.saveFail);
+      const res = await attempt(updateProfile(fd));
+      if (res?.error) setError(t.errors[res.error]);
       else {
         toast.success(t.settings.saved);
         onDone();
@@ -214,7 +228,7 @@ function NameForm({ current, onDone }: { current: string; onDone: () => void }) 
   }
 
   return (
-    <form action={handle} className="flex flex-col gap-4">
+    <form onSubmit={e => { e.preventDefault(); handle(new FormData(e.currentTarget)); }} className="flex flex-col gap-4">
       <TextField fullWidth isRequired name="name" defaultValue={current} autoFocus>
         <Label className="text-xs font-semibold">{t.settings.name}</Label>
         <Input

@@ -9,98 +9,93 @@ import {
   Spinner,
   TextField,
 } from "@heroui/react";
-import { signIn, signUp, signInWithGoogle } from "@/actions/auth";
+import Link from "next/link";
+import { requestLink, signIn, signUp, signInWithGoogle } from "@/actions/auth";
 import { useLang } from "@/components/language";
 
-export function LoginForm() {
-  const { t } = useLang();
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
+type Mode = "login" | "register" | "recovery" | "signup";
+type Issue = "expired" | "google" | "logout";
 
-  function handle(fd: FormData) {
+export function LoginForm({ mode, issue }: { mode: Mode; issue?: Issue }) {
+  return <AccessForm mode={mode} issue={issue} />;
+}
+
+export function RegisterForm() {
+  return <AccessForm mode="register" />;
+}
+
+function AccessForm({ mode, issue }: { mode: Mode; issue?: Issue }) {
+  const { t } = useLang();
+  const [error, setError] = useState(issue ? t.errors[issue] : "");
+  const [notice, setNotice] = useState("");
+  const [pending, startTransition] = useTransition();
+  const [confirm, setConfirm] = useState(mode === "signup");
+  const registration = mode === "register";
+  const recovery = mode === "recovery";
+  const credentials = !confirm && !recovery;
+
+  function handle(form: FormData) {
+    setError("");
+    setNotice("");
     startTransition(async () => {
-      setError(undefined);
-      const res = await signIn(fd);
-      if (res?.error) setError(res.error);
+      try {
+        if (!credentials) {
+          const result = await requestLink(String(form.get("email")), recovery ? "recovery" : "signup");
+          if (result.error) setError(t.errors[result.error]);
+          else setNotice(recovery ? t.access.sent : t.access.resent);
+          return;
+        }
+        const result = await (registration ? signUp(form) : signIn(form));
+        if (result.error) setError(t.errors[result.error]);
+        else if ("pending" in result) {
+          setConfirm(true);
+          setNotice(t.access.pending);
+        } else window.location.replace("/hoy");
+      } catch {
+        setError(t.errors.accessFail);
+      }
     });
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <form action={handle} className="flex flex-col gap-4">
+      <form onSubmit={event => { event.preventDefault(); handle(new FormData(event.currentTarget)); }} className="flex flex-col gap-4">
+        {registration && credentials && <TextField fullWidth name="name">
+          <Label>{t.register.name}</Label>
+          <Input placeholder={t.register.namePh} autoComplete="name" maxLength={80} />
+        </TextField>}
         <TextField fullWidth isRequired name="email" type="email">
           <Label>{t.login.email}</Label>
           <Input placeholder="tu@correo.com" autoComplete="email" spellCheck={false} />
         </TextField>
-        <TextField fullWidth isRequired name="password" type="password">
+        {credentials && <TextField fullWidth isRequired name="password" type="password">
           <Label>{t.login.password}</Label>
-          <Input placeholder="••••••••" autoComplete="current-password" />
-        </TextField>
-        {error && (
-          <p aria-live="polite" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
+          <Input placeholder="••••••••" autoComplete={registration ? "new-password" : "current-password"} />
+          {registration && <Description>{t.register.passHint}</Description>}
+        </TextField>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {notice && <p role="status" className="text-sm">{notice}</p>}
         <Button fullWidth variant="primary" type="submit" isDisabled={pending}>
-          {pending ? (
-            <span className="flex items-center gap-2">
-              <Spinner size="sm" color="current" /> {t.login.signingIn}
-            </span>
-          ) : (
-            t.login.signIn
-          )}
+          {pending && <Spinner size="sm" color="current" />}
+          {confirm ? t.access.resend : recovery ? t.access.send : registration ? t.register.create : t.login.signIn}
         </Button>
       </form>
-      <GoogleButton />
-    </div>
-  );
-}
-
-export function RegisterForm() {
-  const { t } = useLang();
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-
-  function handle(fd: FormData) {
-    startTransition(async () => {
-      setError(undefined);
-      const res = await signUp(fd);
-      if (res?.error) setError(res.error);
-    });
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <form action={handle} className="flex flex-col gap-4">
-        <TextField fullWidth name="name">
-          <Label>{t.register.name}</Label>
-          <Input placeholder={t.register.namePh} autoComplete="name" />
-        </TextField>
-        <TextField fullWidth isRequired name="email" type="email">
-          <Label>{t.register.email}</Label>
-          <Input placeholder="tu@correo.com" autoComplete="email" spellCheck={false} />
-        </TextField>
-        <TextField fullWidth isRequired name="password" type="password">
-          <Label>{t.register.password}</Label>
-          <Input placeholder={t.register.passPh} autoComplete="new-password" />
-          <Description>{t.register.passHint}</Description>
-        </TextField>
-        {error && (
-          <p aria-live="polite" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <Button fullWidth variant="primary" type="submit" isDisabled={pending}>
-          {pending ? (
-            <span className="flex items-center gap-2">
-              <Spinner size="sm" color="current" /> {t.register.creating}
-            </span>
-          ) : (
-            t.register.create
-          )}
-        </Button>
-      </form>
-      <GoogleButton label={t.login.google} />
+      {issue === "expired" && (
+        <Link className="text-center text-sm text-accent"
+          href={recovery ? "/login?mode=signup" : "/login?mode=recovery"}>
+          {recovery ? t.access.resend : t.access.forgot}
+        </Link>
+      )}
+      {!credentials ? (
+        <Link className="text-center text-sm text-accent" href="/login" onClick={() => {
+          setConfirm(false);
+          setNotice("");
+          setError("");
+        }}>{t.access.back}</Link>
+      ) : <>
+        {!registration && <Link className="text-center text-sm text-accent" href="/login?mode=recovery">{t.access.forgot}</Link>}
+        <GoogleButton />
+      </>}
     </div>
   );
 }
