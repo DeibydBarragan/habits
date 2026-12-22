@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { counterKey } from "@/lib/domain/logs";
 import { PALETTE_12 } from "@/lib/types";
 
 const counterItemSchema = z.object({
-  id: z.string().min(1),
+  id: counterKey,
   name: z.string().trim().min(1).max(60),
   target_count: z.number().int().positive(),
   unit: z.string().trim().max(20).nullable().optional(),
@@ -22,14 +23,14 @@ const habitSchema = z.object({
   tracking_mode: z.enum(["check", "count"]),
   target_count: z.number().int().positive().nullable(),
   unit: z.string().trim().max(20).nullable(),
-  counters: z.array(counterItemSchema).nullable().optional(),
+  counters: z.array(counterItemSchema).refine(items => new Set(items.map(item => item.id)).size === items.length).nullable().optional(),
 });
 
 function normUuid(v: string | null | ""): string | null {
   return !v ? null : v;
 }
 
-async function wouldCycle(supabase: any, selfId: string | null, nextId: string | null): Promise<boolean> {
+async function wouldCycle(supabase: Awaited<ReturnType<typeof createClient>>, selfId: string | null, nextId: string | null): Promise<boolean> {
   if (!nextId) return false;
   if (selfId && nextId === selfId) return true;
   let cur: string | null = nextId;
@@ -63,13 +64,13 @@ export async function createHabit(formData: FormData) {
         parsedCounters = json;
       }
     } catch {
-      // ignore
+      return { error: "saveFail" };
     }
   }
 
   let effectiveTarget = tracking === "count" && targetRaw ? Number(targetRaw) : null;
   if (parsedCounters && parsedCounters.length > 0) {
-    effectiveTarget = parsedCounters.reduce((acc, c) => acc + (Number(c.target_count) || 0), 0);
+    effectiveTarget = null; // Each subcounter has its own target and unit.
   }
 
   const parsed = habitSchema.safeParse({
@@ -135,13 +136,13 @@ export async function updateHabit(id: string, formData: FormData) {
         parsedCounters = json;
       }
     } catch {
-      // ignore
+      return { error: "saveFail" };
     }
   }
 
   let effectiveTarget = tracking === "count" && targetRaw ? Number(targetRaw) : null;
   if (parsedCounters && parsedCounters.length > 0) {
-    effectiveTarget = parsedCounters.reduce((acc, c) => acc + (Number(c.target_count) || 0), 0);
+    effectiveTarget = null; // Each subcounter has its own target and unit.
   }
 
   const parsed = habitSchema.safeParse({

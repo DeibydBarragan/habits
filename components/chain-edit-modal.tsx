@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button, Input, Label, Spinner, TextField, toast } from "@heroui/react";
-import { Clock, Sun, Sunrise, Moon, Sparkles, X } from "lucide-react";
+import { Clock, Sun, Sunrise, Moon, Sparkles } from "lucide-react";
 import { useLang } from "@/components/language";
 import { GlassModal } from "@/components/glass-modal";
 import { updateChainMetadata } from "@/actions/habits";

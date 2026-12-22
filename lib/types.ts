@@ -49,6 +49,8 @@ export type Habit = {
   chain_time?: string | null;
   archived: boolean;
   created_at: string;
+  /** Calendar date in the user's time zone, supplied by the server. */
+  starts_on?: string;
 };
 
 export type HabitChain = {
@@ -65,6 +67,7 @@ export type HabitLog = {
   habit_id: string;
   date: string; // YYYY-MM-DD local
   status: LogStatus;
+  partial?: boolean;
   count: number | null;
   counts?: Record<string, number> | null;
 };
@@ -97,7 +100,26 @@ export function toLocalISODate(d: Date = new Date(), timeZone?: string): string 
 }
 
 export function isHabitActiveOn(habit: Habit, dateISO: string): boolean {
-  return habit.days_active.includes(weekdayIso(dateISO));
+  return isISODate(dateISO) && dateISO >= habitStart(habit) && habit.days_active.includes(weekdayIso(dateISO));
+}
+
+export function isISODate(value: unknown): value is string {
+  return typeof value === "string" && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && shiftDate(value, 0) === value;
+}
+
+export function habitStart(habit: Habit, timeZone?: string): string {
+  return habit.starts_on ?? toLocalISODate(new Date(habit.created_at), timeZone);
+}
+
+export function canEditDay(habit: Habit, date: string, today: string): boolean {
+  return !habit.archived && date <= today && isHabitActiveOn(habit, date);
+}
+
+export function monthBounds(month: string) {
+  const start = month + "-01";
+  if (!isISODate(start)) throw new Error("Invalid month");
+  const last = shiftDate(start, 31);
+  return { start, end: shiftDate(last.slice(0, 7) + "-01", -1) };
 }
 
 /** Adds or subtracts days from a YYYY-MM-DD string, pure calendar arithmetic. */

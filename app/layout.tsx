@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Inter } from "next/font/google";
+import "@fontsource-variable/inter";
 import { Toast } from "@heroui/react";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], display: "swap", preload: true });
 
 export const metadata: Metadata = {
   title: "habits · hábitos con calma",
@@ -51,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <Script strategy="beforeInteractive" id="client-init" dangerouslySetInnerHTML={{ __html: clientInitScript }} />
       </head>
-      <body className={inter.className}>
+      <body>
         {children}
         <Toast.Provider />
         <ServiceWorkerRegister />

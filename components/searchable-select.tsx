@@ -113,15 +113,10 @@ export function SearchableSelect({
     };
   }, [isOpen]);
 
-  // Focus search input when popover opens
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
-    } else {
-      setQuery("");
-    }
+    if (!isOpen) return;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   // Click outside listener (checking both container and portaled popover)
@@ -156,7 +151,10 @@ export function SearchableSelect({
         <button
           ref={triggerRef}
           type="button"
-          onClick={() => !disabled && setIsOpen((prev) => !prev)}
+          onClick={() => {
+            setQuery("");
+            setIsOpen(prev => !prev);
+          }}
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={isOpen}

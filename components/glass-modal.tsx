@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, type ReactNode } from "react";
+import { useEffect, useCallback, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@heroui/react";
 import { X } from "lucide-react";
@@ -48,12 +48,6 @@ export function GlassModal({
   hideHeaderDivider = false,
   centeredLayout = false,
 }: GlassModalProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const isOpen = state ? state.isOpen : !!directIsOpen;
   const onClose = useCallback(() => {
     if (state) {
@@ -85,7 +79,7 @@ export function GlassModal({
     };
   }, [isOpen]);
 
-  if (!mounted || !isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[9999]" role="dialog" aria-modal="true">

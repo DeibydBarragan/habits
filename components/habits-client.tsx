@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useLocalDay } from "./use-journal";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Button, Card, Input, Label, Spinner, TextField, toast, useOverlayState } from "@heroui/react";
@@ -50,6 +51,7 @@ type Props = {
   categories: HabitCategory[];
   streaks: Record<string, Streak>;
   logsByHabit?: Map<string, Map<string, HabitLog>>;
+  timeZone?: string;
   today?: string;
 };
 
@@ -58,6 +60,7 @@ export function HabitsClient({
   categories,
   streaks,
   logsByHabit = new Map(),
+  timeZone,
   today: initialToday = toLocalISODate(),
 }: Props) {
   const { t } = useLang();
@@ -67,19 +70,7 @@ export function HabitsClient({
   const catCreateModal = useOverlayState();
   const catEditModal = useOverlayState();
 
-  const [today, setToday] = useState(initialToday);
-
-  useEffect(() => {
-    const syncToday = () => {
-      const browserToday = toLocalISODate(new Date());
-      if (browserToday !== today) {
-        setToday(browserToday);
-      }
-    };
-    syncToday();
-    const interval = setInterval(syncToday, 30000);
-    return () => clearInterval(interval);
-  }, [today]);
+  const today = useLocalDay(initialToday, timeZone);
 
   const [activeTab, setActiveTab] = useState<"habits" | "chains">("habits");
   const [editing, setEditing] = useState<Habit | null>(null);
@@ -137,12 +128,12 @@ export function HabitsClient({
   }, [chains, debouncedQuery, timeFilter]);
 
   // Paginación progresiva: evita montar 100+ tarjetas + Stagger de golpe en móvil
-  const [visibleHabits, setVisibleHabits] = useState(18);
-  const [visibleChains, setVisibleChains] = useState(12);
-  useEffect(() => {
-    setVisibleHabits(18);
-    setVisibleChains(12);
-  }, [debouncedQuery, catFilter, typeFilter, timeFilter, activeTab]);
+  const filterKey = JSON.stringify([debouncedQuery, catFilter, typeFilter, timeFilter, activeTab]);
+  const [pagination, setPagination] = useState({ key: filterKey, pages: 1 });
+  const pages = pagination.key === filterKey ? pagination.pages : 1;
+  const visibleHabits = pages * 18;
+  const visibleChains = pages * 12;
+  const showMore = () => setPagination({ key: filterKey, pages: pages + 1 });
 
   function openEdit(h: Habit) {
     setEditing(h);
@@ -411,7 +402,7 @@ export function HabitsClient({
                 <Button
                   variant="secondary"
                   className="self-center mt-1 rounded-xl"
-                  onPress={() => setVisibleHabits((v) => v + 18)}
+                  onPress={showMore}
                 >
                   Mostrar más ({visibleHabits}/{filteredHabits.length})
                 </Button>
@@ -516,9 +507,10 @@ export function HabitsClient({
 
                       {/* Stats Row: Chain streak and 30d compliance */}
                       <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border/30">
+                        <p className="basis-full text-xs text-muted">{t.reports.estimate}</p>
                         <StreakBadge streak={stats.streak} kind="build" />
                         <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-default/20 text-foreground tabular-nums">
-                          {stats.rate30d}% {t.reports.complianceRate} (30d)
+                          {stats.activeDays ? stats.rate30d + "%" : t.reports.noData} {t.reports.complianceRate} (30d)
                         </span>
                       </div>
 
@@ -566,7 +558,7 @@ export function HabitsClient({
               <Button
                 variant="secondary"
                 className="self-center rounded-xl"
-                onPress={() => setVisibleChains((v) => v + 12)}
+                onPress={showMore}
               >
                 Mostrar más ({visibleChains}/{filteredChains.length})
               </Button>

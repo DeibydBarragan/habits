@@ -1,4 +1,3 @@
-import { createClient } from "@/lib/supabase/server";
 import { getDictionary } from "@/lib/i18n/server";
 import { LanguageProvider } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";

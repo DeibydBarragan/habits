@@ -12,7 +12,7 @@ const hexRefine = (v: string) =>
 const categorySchema = z.object({
   name: z.string().trim().min(1, "needName").max(40),
   icon: z.string().trim().min(1).max(30),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine((v) => (PALETTE_12 as readonly string[]).includes(v.toUpperCase()) || (PALETTE_12 as readonly string[]).includes(v), "bad color"),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(hexRefine, "bad color"),
 });
 
 export async function createCategory(formData: FormData) {

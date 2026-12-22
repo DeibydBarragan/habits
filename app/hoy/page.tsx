@@ -1,21 +1,18 @@
+import { isISODate } from "@/lib/types";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { getHabitsData, getUserAndProfile } from "@/lib/queries";
 import { AppShell } from "@/components/app-shell";
 import { TodayRunner } from "@/components/today-runner";
 import { FadeIn } from "@/components/animated";
-import { isHabitActiveOn } from "@/lib/types";
-import { getServerToday } from "@/lib/date-server";
 
 export default async function HoyPage({ searchParams }: { searchParams?: Promise<{ abrir?: string; fecha?: string }> }) {
   const { lang, t } = await getDictionary();
-  const { user, profile } = await getUserAndProfile();
+  const { supabase, user, profile } = await getUserAndProfile();
   if (!user) redirect("/login");
-  const { habits, categories, byHabit } = await getHabitsData();
-  const today = await getServerToday();
+  const { habits, categories, byHabit, today, timeZone } = await getHabitsData(supabase, user.id);
   const sp = await searchParams;
-  const initialDate = (sp?.fecha && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) && sp.fecha <= today) ? sp.fecha : today;
-  const activeToday = habits.filter((h) => isHabitActiveOn(h, today));
+  const initialDate = isISODate(sp?.fecha) && sp.fecha <= today ? sp.fecha : today;
 
   return (
     <AppShell
@@ -32,13 +29,14 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
           </div>
         ) : (
           <TodayRunner
-            habits={activeToday}
+            key={user.id}
+            timeZone={timeZone}
             allHabits={habits}
             categories={categories}
             logsByHabit={byHabit}
             today={today}
             initialDate={initialDate}
-            startId={sp?.abrir ?? null}
+            startId={habits.some(h => h.id === sp?.abrir) ? sp?.abrir : null}
           />
         )}
       </FadeIn>

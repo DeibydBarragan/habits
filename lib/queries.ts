@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Habit, HabitCategory, HabitLog } from "@/lib/types";
+import { habitStart, type Habit, type HabitCategory, type HabitLog } from "@/lib/types";
+
+import { decodeLog } from "@/lib/domain/logs";
+import { historyStart } from "@/lib/streak";
+import { getServerCalendar } from "@/lib/date-server";
 
 export async function getUserAndProfile() {
   const supabase = await createClient();
@@ -9,35 +13,36 @@ export async function getUserAndProfile() {
   return { supabase, user, profile: profile as { name: string | null } | null };
 }
 
-export async function getHabitsData() {
-  const { supabase, user } = await getUserAndProfile();
-  if (!user) return { user: null, habits: [], categories: [], logs: [], byHabit: new Map() };
-  // Ventana de 180 días: cubre rachas actuales, rate 30d y calendario mensual
-  // sin arrastrar años de historial en cada navegación móvil (antes: 2000 rows sin filtro).
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 180);
-  const cutoffISO = cutoff.toISOString().slice(0, 10);
-  const [{ data: habits }, { data: categories }, { data: logs }] = await Promise.all([
-    supabase.from("habits").select("*").eq("user_id", user.id).eq("archived", false).order("created_at"),
-    supabase.from("habit_categories").select("*").eq("user_id", user.id).order("name"),
-    supabase
-      .from("habit_logs")
-      .select("id,user_id,habit_id,date,status,count,counts")
-      .eq("user_id", user.id)
-      .gte("date", cutoffISO)
-      .order("date", { ascending: false })
-      .limit(1500),
-  ]);
-  const byHabit = new Map<string, Map<string, HabitLog>>();
-  for (const l of (logs ?? []) as HabitLog[]) {
-    if (!byHabit.has(l.habit_id)) byHabit.set(l.habit_id, new Map());
-    byHabit.get(l.habit_id)!.set(l.date, l);
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+export async function readLogs(supabase: Client, owner: string, start: string, end: string) {
+  const rows: HabitLog[] = [];
+  // A short page can be the project's row cap. Confirm completeness before editing.
+  for (;;) {
+    const { data, error, count } = await supabase.from("habit_logs")
+      .select("id,user_id,habit_id,date,status,count,counts", { count: "exact" })
+      .eq("user_id", owner).gte("date", start).lte("date", end)
+      .order("date").order("habit_id").range(rows.length, rows.length + 499);
+    if (error || !data || count == null) throw new Error("History unavailable");
+    rows.push(...data.map(decodeLog));
+    if (rows.length === count) return rows;
+    if (!data.length || rows.length > count) throw new Error("Incomplete history");
   }
-  return {
-    user,
-    habits: (habits ?? []) as Habit[],
-    categories: (categories ?? []) as HabitCategory[],
-    logs: (logs ?? []) as HabitLog[],
-    byHabit: byHabit as Map<string, Map<string, HabitLog>>,
-  };
+}
+
+export async function getHabitsData(supabase: Client, owner: string) {
+  const { timeZone, today } = await getServerCalendar();
+  const [habitsResult, categoriesResult, rows] = await Promise.all([
+    supabase.from("habits").select("*").eq("user_id", owner).eq("archived", false).order("created_at"),
+    supabase.from("habit_categories").select("*").eq("user_id", owner).order("name"),
+    readLogs(supabase, owner, historyStart(today), today),
+  ]);
+  if (habitsResult.error || categoriesResult.error) throw new Error("Agenda unavailable");
+  const habits: Habit[] = habitsResult.data.map((h: Habit) => ({ ...h, starts_on: habitStart(h, timeZone) }));
+  const byHabit = new Map<string, Map<string, HabitLog>>();
+  for (const row of rows) {
+    if (!byHabit.has(row.habit_id)) byHabit.set(row.habit_id, new Map());
+    byHabit.get(row.habit_id)!.set(row.date, row);
+  }
+  return { habits, categories: categoriesResult.data as HabitCategory[], byHabit, today, timeZone };
 }

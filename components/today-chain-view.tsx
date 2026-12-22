@@ -309,7 +309,7 @@ function ChainTrack({
         : logsByHabit.get(h.id)?.get(effectiveDate);
 
       let isDone = log?.status === "done";
-      let isMissed = log?.status === "missed";
+      const isMissed = log?.status === "missed";
       if (h.counters && h.counters.length > 0 && log) {
         const counts = log.counts ?? {};
         const allDone = h.counters.every((c) => {

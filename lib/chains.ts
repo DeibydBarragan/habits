@@ -1,5 +1,5 @@
 import type { Habit, HabitChain, HabitLog } from "@/lib/types";
-import { isHabitActiveOn, shiftDate } from "@/lib/types";
+import { chainDay, rate30 } from "@/lib/domain/daily";
 import { computeChainStreak, type Streak } from "@/lib/streak";
 
 /**
@@ -97,38 +97,6 @@ export function computeChainStats(
 ): ChainStats {
   const streak = computeChainStreak(chain.habits, logsByHabit, today);
 
-  let activeDays = 0;
-  let completedDays = 0;
-
-  for (let i = 0; i < 30; i++) {
-    const iso = shiftDate(today, -i);
-
-    const activeInDay = chain.habits.filter((h) => isHabitActiveOn(h, iso));
-    if (activeInDay.length > 0) {
-      activeDays++;
-      const allDone = activeInDay.every((h) => {
-        const log = logsByHabit.get(h.id)?.get(iso);
-        if (!log) return false;
-        if (log.status !== "done") return false;
-        if (h.counters && h.counters.length > 0) {
-          const counts = log.counts ?? {};
-          return h.counters.every((c) => {
-            const val = counts[c.id] ?? 0;
-            return h.type === "avoid" ? val <= c.target_count : val >= c.target_count;
-          });
-        }
-        return true;
-      });
-      if (allDone) completedDays++;
-    }
-  }
-
-  const rate30d = activeDays > 0 ? Math.round((completedDays / activeDays) * 100) : 0;
-
-  return {
-    streak,
-    rate30d,
-    completedDays,
-    activeDays,
-  };
+  const { done, total, pct } = rate30(today, date => chainDay(chain.habits, logsByHabit, date, today));
+  return { streak, rate30d: pct, completedDays: done, activeDays: total };
 }

@@ -16,7 +16,7 @@ export async function getServerTimeZone(): Promise<string | undefined> {
   return undefined;
 }
 
-export async function getServerToday(): Promise<string> {
-  const tz = await getServerTimeZone();
-  return toLocalISODate(new Date(), tz);
+export async function getServerCalendar() {
+  const timeZone = await getServerTimeZone();
+  return { timeZone, today: toLocalISODate(new Date(), timeZone) };
 }
