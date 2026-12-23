@@ -5,11 +5,12 @@ import { Pencil, User } from "lucide-react";
 import { Button, Card, Input, Label, Spinner, TextField, toast, useOverlayState } from "@heroui/react";
 import { useLang } from "@/components/language";
 import { GlassModal } from "@/components/glass-modal";
+import { exportJournal } from "@/actions/history";
 import { attempt } from "@/lib/result";
 import { updateProfile, resetStreaks, deleteAccount, setPassword } from "@/actions/account";
 
-export function SettingsClient({ name, email, hasPassword, canReset }: { canReset: boolean; name: string | null; email: string | null; hasPassword: boolean }) {
-  const { t } = useLang();
+export function SettingsClient({ owner, name, email, hasPassword, canReset }: { owner: string; canReset: boolean; name: string | null; email: string | null; hasPassword: boolean }) {
+  const { t, lang } = useLang();
   const nameModal = useOverlayState();
   const [confirmReset, setConfirmReset] = useState(false);
   const [delText, setDelText] = useState("");
@@ -24,6 +25,23 @@ export function SettingsClient({ name, email, hasPassword, canReset }: { canRese
       else if (result.error) setFailure(t.errors[result.error]);
       else if (action === "delete") window.location.replace("/login");
       else setConfirmReset(false);
+    });
+  }
+
+  function downloadHistory() {
+    setFailure("");
+    startAction(async () => {
+      try {
+        const data = await exportJournal(owner);
+        if (!data) throw new Error();
+        const a = document.createElement("a");
+        a.download = "habits.json";
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch {
+        setFailure(t.reports.loadFailed);
+      }
     });
   }
 
@@ -109,6 +127,9 @@ export function SettingsClient({ name, email, hasPassword, canReset }: { canRese
           <div className="mt-4 border-t border-danger/20 pt-4">
             <p className="text-sm font-semibold text-foreground">{t.settings.deleteTitle}</p>
             <p className="mt-1 text-xs text-muted">{t.settings.deleteHint}</p>
+            <button type="button" className="mt-3 text-sm underline" disabled={busy} onClick={downloadHistory}>
+              {lang === "es" ? "Descargar todo el historial, incluidos los hábitos archivados (JSON)" : "Download all history, including archived habits (JSON)"}
+            </button>
             <TextField fullWidth name="del" value={delText} onChange={(v: string) => setDelText(v)} className="mt-3">
               <Label>{t.settings.deleteType(t.settings.deletePhrase)}</Label>
               <Input

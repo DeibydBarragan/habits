@@ -50,7 +50,7 @@ Use Node.js 22.18.0 (`.nvmrc`) and npm. Install the locked dependency tree with 
 | `/auth/callback`, `/auth/reset` | Session exchange and new password |
 | `/hoy` | Today's active habits + flashcard runner |
 | `/habitos` | Habits and categories CRUD |
-| `/informes` | Per-habit + global reports, editable heatmap |
+| `/informes` | Date filters, historical edits, habit and routine comparisons, CSV and JSON exports |
 | `/ajustes` | Profile, language, theme, danger zone |
 
 ## Day rules

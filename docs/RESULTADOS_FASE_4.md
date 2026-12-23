@@ -27,3 +27,9 @@ Se revisaron capturas en Chromium a 1280 y 360 px. Se corrigió la transparencia
 PostgreSQL temporal permitió ensayar migraciones, acceso entre cuentas y restauración. En producción se verificaron antes y después 17 hábitos, 3 rutinas, 17 pasos y 4 registros con idéntica huella del historial. Cero incidencias de migración y todas las tablas públicas con RLS. Solo el rol autenticado de los dos roles cliente puede ejecutar save_routine. No se hicieron escrituras de prueba en cuentas reales.
 
 El asesor de Supabase señala las funciones con privilegios elevados, la ruta de búsqueda de prevent_habit_cycle y la protección de contraseñas filtradas. Las tablas privadas de journal permanecen cerradas a los clientes. Revisar los avisos por separado antes de cambiar permisos de funciones de autenticación.
+
+## Publicación
+
+El commit [b787fd9](https://github.com/DeibydBarragan/habits/commit/b787fd9) llegó a main. [GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51229332785) pasó y Vercel informó que finalizó el despliegue.
+
+Referencias del asesor de Supabase para revisar [tablas privadas sin políticas](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy), [ruta de búsqueda](https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable), [ejecución anónima](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable), [ejecución autenticada](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable) y [contraseñas filtradas](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).

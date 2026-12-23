@@ -4,7 +4,7 @@ import { useLang } from "./language";
 import { AppTooltip } from "./app-tooltip";
 import { JournalNotice } from "./journal-notice";
 import type { useJournal } from "./use-journal";
-import { canEditDay, type Habit, type HabitChain } from "@/lib/types";
+import { habitAt, canEditDay, type Habit, type HabitChain } from "@/lib/types";
 import { habitDay, chainDay } from "@/lib/domain/daily";
 
 function dayColors(backgroundColor: string) {
@@ -43,14 +43,17 @@ function useNoTooltips() {
 
 type Month = { y: number; m: number };
 type Props = {
+  period: {start:string;end:string};
   today: string;
   journal: ReturnType<typeof useJournal>;
   ym: Month;
   setYm: Dispatch<SetStateAction<Month>>;
 } & ({ habit: Habit; chain?: never } | { chain: HabitChain; habit?: never });
 
-export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Props) {
+export function ReportCalendar({ period, habit, chain, today, journal, ym, setYm }: Props) {
   const { t, lang } = useLang();
+  const [editing,edit]=useState("");
+  const selected=habit && canEditDay(habit,editing,today) && editing.startsWith(ym.y+"-"+String(ym.m).padStart(2,"0")) && editing>=period.start && editing<=period.end ? habitAt(habit,editing) : null;
   const noTooltips = useNoTooltips();
   const logsByHabit = journal.logs;
   const activeColor = chain?.habits[0]?.color ?? "#6366f1";
@@ -74,7 +77,7 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
   }
 
   return (
-      <div className="w-full lg:w-88 xl:w-96 shrink-0 lg:sticky lg:top-24">
+      <div className="w-full max-lg:order-first lg:w-88 xl:w-96 shrink-0 lg:sticky lg:top-24">
         <Card className="rounded-2xl bg-surface border border-border/50">
           <Card.Content className="p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
@@ -93,8 +96,8 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
               {journal.state === "ready" && cells.map((date, i) => {
                 if (!date) return <span key={i} />;
                 const l = logMap?.get(date);
-                const active = canEditDay(habit, date, today);
-                const isToday = date === today;
+                const active = date>=period.start && date<=period.end && canEditDay(habit, date, today);
+                const isToday = date === today && date<=period.end;
                 const isSaving = journal.pending?.date === date && journal.pending.habitId === habit.id;
                 const status = habitDay(habit, date, today, l);
                 const statusLabel =
@@ -112,7 +115,7 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
                   <button
                     type="button"
                     disabled={!active || !!journal.pending}
-                    onClick={() => cycleDay(date)}
+                    onClick={() => habit.versions && habitAt(habit,date).tracking_mode==="count" ? edit(date) : cycleDay(date)}
                     aria-label={`${dayLabel(date)}: ${statusLabel}`}
                     aria-live="polite"
                     className={`flex w-full h-full cursor-pointer items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!active ? "text-muted/40" : active && status === "done" ? "font-semibold text-white" : status === "progress" ? "bg-amber-500/15 text-amber-600" : l && status === "missed" ? "bg-danger/15 text-danger" : "bg-default text-muted hover:text-foreground"} ${isToday ? "ring-2 ring-accent" : ""}`}
@@ -147,6 +150,28 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
                 );
               })}
             </div>
+            {selected && habit && journal.state==="ready" && <fieldset disabled={!!journal.pending} className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
+              <legend>{t.reports.editDay} · {editing}</legend>
+              {(selected.counters?.length ? selected.counters : [{id:"",name:selected.name,unit:selected.unit,target_count:selected.target_count}]).map(c=>{
+                const row=logMap?.get(editing);
+                const value=c.id ? row?.counts?.[c.id] : row?.count;
+                return <form key={[habit.id,editing,c.id,value,row?.revision].join("/")} className="flex items-end gap-2" onSubmit={e=>{
+                  e.preventDefault();
+                  const amount=Number(new FormData(e.currentTarget).get("amount"));
+                  void journal.save(habit,editing,{kind:"set",value:amount,...(c.id?{counterId:c.id}:{})});
+                }}>
+                  <label className="min-w-0 flex-1">{c.name} · {c.target_count} {c.unit}
+                    <input name="amount" className="mt-1 w-full rounded-xl border border-border p-2" type="number" min="0" max="2147483647" required defaultValue={value??""}/>
+                  </label>
+                  <button className="rounded-xl bg-accent px-3 py-2 text-accent-foreground">{lang==="es"?"Guardar":"Save"}</button>
+                </form>;
+              })}
+              <div className="flex gap-4 text-xs">
+                <button onClick={()=>void journal.save(habit,editing,{kind:"clear"})}>{t.reports.clear}</button>
+                <button onClick={()=>edit("")}>{lang==="es"?"Cerrar":"Close"}</button>
+              </div>
+            </fieldset>}
+            {journal.undo && <button disabled={!!journal.pending} className="mt-2 text-sm underline" onClick={()=>void journal.undo?.()}>{lang==="es"?"Deshacer":"Undo"}</button>}
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
               <span className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: habit.color }} />
@@ -173,7 +198,7 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
 
                 const isToday = date === today;
                 const status = chainDay(chain.habits, logsByHabit, date, today, chain);
-                const isRest = status === "rest" || status === "future";
+                const isRest = date<period.start || date>period.end || status === "rest" || status === "future";
                 const statusLabel =
                   status === "done" ? t.views.chainCompleted
                   : status === "missed" ? t.today.missed
@@ -190,8 +215,8 @@ export function ReportCalendar({ habit, chain, today, journal, ym, setYm }: Prop
                 const dayCell = (
                   <div
                     aria-label={`${dayLabel(date)}: ${statusLabel}`}
-                    className={`flex w-full h-full select-none items-center justify-center rounded-lg text-[11px] tabular-nums transition ${!isRest && status === "done" ? "font-semibold text-white" : status === "missed" ? "bg-danger/15 text-danger font-medium" : status === "rest" ? "text-muted/40" : "bg-default text-muted"} ${isToday ? "ring-2 ring-accent" : ""}`}
-                    style={status === "done" ? dayColors(activeColor) : undefined}
+                    className={`flex w-full h-full select-none items-center justify-center rounded-lg text-[11px] tabular-nums transition ${isRest ? "text-muted/40" : status === "done" ? "font-semibold text-white" : status === "missed" ? "bg-danger/15 text-danger font-medium" : "bg-default text-muted"} ${isToday ? "ring-2 ring-accent" : ""}`}
+                    style={!isRest && status === "done" ? dayColors(activeColor) : undefined}
                   >
                     {Number(date.slice(8))}
                   </div>

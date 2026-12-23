@@ -214,9 +214,59 @@ test("R18 · archivar, mover a papelera y restaurar conserva el avance en móvil
   await page.locator("summary").filter({hasText:"Archivados"}).click();
   await page.getByRole("button",{name:"Mover a papelera"}).click();
   await page.locator("summary").filter({hasText:"Papelera"}).click();
+  await page.getByRole("button",{name:"Restaurar"}).waitFor();
+  await page.goto("/ajustes");
+  const backup=page.waitForEvent("download");
+  await page.getByRole("button",{name:/Descargar todo el historial/}).click();
+  let data="";
+  for await(const chunk of await (await backup).createReadStream()) data+=chunk.toString();
+  expect(JSON.parse(data)).toMatchObject({habits:[{archived:true}],logs:[{count:1}]});
+  await page.goto("/habitos");
+  await page.locator("summary").filter({hasText:"Papelera"}).click();
   await page.getByRole("button",{name:"Restaurar"}).click();
   await expect(page.getByRole("button",{name:"Archivar hábito Leer"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto("/hoy");
   await expect(page.getByText("1 / 5",{exact:false})).toBeVisible();
+});
+
+test("R20 · corregir un contador antiguo actualiza racha, informe y descargas",async({page,request})=>{
+  const old="2026-04-12";
+  await scenario(request,{populated:true,versioned:true,old});
+  await enter(page);
+  await expect(page.getByRole("button",{name:"+1",exact:true})).toBeVisible();
+  await page.goto("/informes?range=custom&from=2026-04-10&to="+old);
+  const day=page.getByRole("group",{name:"Editar día"}).getByRole("button",{name:/12 abr/});
+  await day.click();
+  await expect(page.getByRole("spinbutton")).toHaveValue("2");
+  await page.getByRole("spinbutton").fill("5");
+  await page.getByRole("button",{name:"Guardar",exact:true}).click();
+  await expect(day).toHaveAccessibleName(/Hecho/);
+  await expect(page.getByTestId("comparison")).toContainText("33,3 pp");
+  await expect(page.getByTestId("report-streak")).toHaveText("1");
+  await expect(page.getByRole("button",{name:"JSON"})).toBeEnabled();
+  await page.reload();
+  await expect(day).toHaveAccessibleName(/Hecho/);
+  await expect(page.getByTestId("report-streak")).toHaveText("1");
+  for(const format of ["JSON","CSV"]){
+    const download=page.waitForEvent("download");
+    await page.getByRole("button",{name:format,exact:true}).click();
+    const stream=await (await download).createReadStream();
+    let file="";
+    for await(const chunk of stream) file+=chunk.toString();
+    if(format==="JSON"){
+      const {rows}=JSON.parse(file);
+      expect(rows).toHaveLength(3);
+      expect(rows[2]).toMatchObject({date:old,value:5,day:"done",version:"2025-01-01"});
+    }else{
+      const rows=file.split("\r\n");
+      expect(rows).toHaveLength(4);
+      expect(rows[3]).toContain('"2026-04-12","done"');
+      expect(rows[3].split(",")[rows[0].split(",").indexOf('"value"')]).toBe('"5"');
+    }
+  }
+  await page.setViewportSize({width:360,height:800});
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+  await page.screenshot({path:"test-results/informes.png",fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

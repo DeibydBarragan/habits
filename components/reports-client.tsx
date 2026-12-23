@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useJournal, useLocalDay } from "./use-journal";
 import { Button, Card, ProgressBar } from "@heroui/react";
@@ -20,9 +20,13 @@ import { CategoryIcon } from "@/components/category-icon";
 import { buildHabitChains, computeChainStats } from "@/lib/chains";
 import { type Routine, type Habit, type HabitCategory, type HabitLog } from "@/lib/types";
 import { habitStreak } from "@/lib/streak";
+import { ReportInsights, PeriodPicker } from "./report-insights";
+import { reportPeriod } from "@/lib/reports";
+import { habitStart } from "@/lib/types";
 import { habitRate30 } from "@/lib/domain/daily";
 
 type Props = {
+  query?: Record<string,string|string[]|undefined>;
   habits: Habit[];
   categories: HabitCategory[];
   routines?: Routine[];
@@ -36,27 +40,40 @@ export function ReportsClient(props: Props) {
   return <ReportsSession key={(props.habits[0]?.user_id ?? "") + today} {...props} today={today} />;
 }
 
-function ReportsSession({ routines, habits, categories, logsByHabit: base = new Map(), today }: Props) {
+function ReportsSession({ query = {}, routines, habits, categories, logsByHabit: base = new Map(), today }: Props) {
   const { t } = useLang();
-  const [reportMode, setReportMode] = useState<"habits" | "chains">("habits");
+  const [reportMode, setReportMode] = useState<"habits" | "chains">(query.mode==="chains"?"chains":"habits");
+  const first=habits.reduce((d,h)=>habitStart(h)<d?habitStart(h):d,routines?.reduce((d,r)=>r.valid_from<d?r.valid_from:d,today)??today);
+  const [period,select]=useState(()=>reportPeriod(String(query.range),today,first,String(query.from),String(query.to)));
+  const ym={y:Number(period.end.slice(0,4)),m:Number(period.end.slice(5,7))};
+  function setYm(update:React.SetStateAction<typeof ym>){
+    const next=typeof update==="function"?update(ym):update;
+    select(reportPeriod("month",today,first,undefined,next.y+"-"+String(next.m).padStart(2,"0")+"-01"));
+  }
 
   // All chains
   const chains = useMemo(() => buildHabitChains(habits, routines, today), [habits, routines, today]);
 
   // Selected habit / chain
-  const [selHabitId, setSelHabitId] = useState<string>(habits[0]?.id ?? "");
-  const [selChainId, setSelChainId] = useState<string>(chains[0]?.id ?? "");
+  const [selHabitId, setSelHabitId] = useState<string>(habits.find(h=>h.id===query.item)?.id ?? habits[0]?.id ?? "");
+  const [selChainId, setSelChainId] = useState<string>(chains.find(c=>c.id===query.item)?.id ?? chains[0]?.id ?? "");
 
   const [view, setView] = useState<"bar" | "pie">("bar");
-  const [ym, setYm] = useState({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) });
   const month = ym.y + "-" + String(ym.m).padStart(2, "0");
   const journal = useJournal(habits[0]?.user_id ?? "", today, month, base);
   const logsByHabit = journal.logs;
   const habit = habits.find(h => h.id === selHabitId) ?? habits[0];
-  const streak = useMemo(() => habit && habitStreak(habit, logsByHabit, today), [habit, logsByHabit, today]);
+  const streak = useMemo(() => habit && habitStreak(habit, logsByHabit, today, period.end), [habit, logsByHabit, today, period.end]);
 
   // Currently selected chain
   const chain = chains.find((c) => c.id === selChainId) ?? chains[0];
+
+  useEffect(()=>{
+    const url=new URL(window.location.href);
+    const fields={range:period.range,from:period.start,to:period.end,mode:reportMode,item:reportMode==="chains"?selChainId:selHabitId};
+    for(const [key,value] of Object.entries(fields)) url.searchParams.set(key,value);
+    window.history.replaceState(null,"",url.toString());
+  },[period,reportMode,selChainId,selHabitId]);
 
   // Options for SearchableSelect
   const habitOptions = useMemo(() => {
@@ -82,8 +99,8 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
   }, [chains, t]);
 
   const globalHabitRates = useMemo(() => habits.map(h => ({
-    habit: h, ...habitRate30(h, logsByHabit, today),
-  })), [habits, logsByHabit, today]);
+    habit: h, ...habitRate30(h, logsByHabit, today, period),
+  })), [habits, logsByHabit, today, period]);
   const habitRate = globalHabitRates.find(r => r.habit.id === habit?.id) ??
     { done: 0, total: 0, pct: 0, avg: null };
 
@@ -91,10 +108,10 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
   // Reuse the comparison result for the selected chain.
   const globalChainRates = useMemo(() => {
     return chains.map((c) => {
-      const s = computeChainStats(c, logsByHabit, today);
+      const s = computeChainStats(c, logsByHabit, today, period);
       return { chain: c, ...s };
     });
-  }, [chains, logsByHabit, today]);
+  }, [chains, logsByHabit, today, period]);
   const chainStats = globalChainRates.find(s => s.chain.id === chain?.id);
 
   // Comparativas globales: paginadas para no montar 100 ProgressBars de golpe
@@ -109,7 +126,7 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
   const activeMiss = Math.max(0, activeTotal - activeDone);
   const chart = <ReportChart view={view} activeColor={activeColor} activeDone={activeDone}
     activeTotal={activeTotal} activePct={activePct} />;
-  const calendar = { journal, today, ym, setYm };
+  const calendar = { period, journal, today, ym, setYm };
 
   return (
     <div className="flex flex-col gap-5">
@@ -203,6 +220,7 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
       </FadeIn>
 
       {reportMode === "chains" && chain && chain.routine?.estimated !== false && <p className="text-xs text-muted">{t.reports.estimate}</p>}
+      <PeriodPicker {...{period,select,first,today}} busy={!!journal.pending} />
       {/* Main Content: Habits Mode */}
       {reportMode === "habits" ? (
         !habit ? (
@@ -217,6 +235,7 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
             {/* Left: Stats & Charts */}
             <div className="flex-1 min-w-0 flex flex-col gap-4 w-full">
               <HabitSummary habit={habit} habitRate={habitRate} streak={streak} />
+              <ReportInsights {...{period,today,journal,habit,habits,categories}} />
               {/* Chart Breakdown */}
               <Card className="rounded-2xl bg-surface border border-border/50">
                 <Card.Content className="p-5">
@@ -263,7 +282,7 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
               </Card>
             </div>
 
-            <ReportCalendar {...calendar} habit={habit} />
+            <ReportCalendar key={habit.id} {...calendar} habit={habit} />
           </div>
         )
       ) : (
@@ -281,6 +300,7 @@ function ReportsSession({ routines, habits, categories, logsByHabit: base = new 
             {/* Left: Chain Stats & Charts */}
             <div className="flex-1 min-w-0 flex flex-col gap-4 w-full">
               <ChainSummary chain={chain} chainStats={chainStats} activeColor={activeColor} />
+              <ReportInsights {...{period,today,journal,chain,habits,categories}} />
               {/* Chain Visualization Breakdown Card */}
               <Card className="rounded-2xl bg-surface border border-border/50">
                 <Card.Content className="p-5">

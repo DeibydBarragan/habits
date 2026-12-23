@@ -36,19 +36,19 @@ export function chainDay(habits: Habit[], logs: Logs, date: string, today: strin
   return days.some(d => d === "progress" || d === "done") ? "progress" : "pending";
 }
 
-export function rate30(today: string, evaluate: (date: string) => Day) {
+export function rate30(today: string, evaluate: (date: string) => Day, start = shiftDate(today,-29)) {
   let done = 0, total = 0;
-  for (let i = 0; i < 30; i++) {
-    const status = evaluate(shiftDate(today, -i));
+  for (let d = start; d <= today; d = shiftDate(d,1)) {
+    const status = evaluate(d);
     if (status === "done") done++;
     if (status === "done" || status === "missed") total++;
   }
   return { done, total, pct: total ? Math.round(100 * done / total) : 0 };
 }
 
-export function habitRate30(h: Habit, logs: Logs, today: string) {
+export function habitRate30(h: Habit, logs: Logs, today: string, period?: {start:string; end:string}) {
   let sum = 0, n = 0;
-  const rate = rate30(today, date => {
+  const rate = rate30(period?.end ?? today, date => {
     const log = logs.get(h.id)?.get(date);
     const status = habitDay(h, date, today, log);
     const dated = habitAt(h, date);
@@ -57,6 +57,6 @@ export function habitRate30(h: Habit, logs: Logs, today: string) {
       n++;
     }
     return status;
-  });
+  }, period?.start);
   return { ...rate, avg: n ? sum / n : null };
 }

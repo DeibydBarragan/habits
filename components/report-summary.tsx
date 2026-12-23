@@ -18,7 +18,7 @@ export function HabitSummary({ habit, habitRate, streak }: {
         <Card.Content className="p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.rate30}</span>
+              <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.complianceRate}</span>
               <span className="text-sm font-bold tabular-nums" style={{ color: habit.color }}>{habitRate.total ? habitRate.pct + "%" : t.reports.noData}</span>
             </div>
             <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
@@ -42,7 +42,7 @@ export function HabitSummary({ habit, habitRate, streak }: {
           <div className="mt-2 flex items-baseline gap-4">
             <div>
               <p className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                {streak?.current ?? 0}
+                <span data-testid="report-streak">{streak?.current ?? 0}</span>
               </p>
               <p className="text-[11px] text-muted">{t.reports.current}</p>
             </div>
@@ -69,7 +69,7 @@ export function ChainSummary({ chain, chainStats, activeColor }: {
         <Card.Content className="p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.rate30}</span>
+              <span className="text-xs font-semibold text-muted uppercase tracking-wider">{t.reports.complianceRate}</span>
               <span className="text-sm font-bold tabular-nums" style={{ color: activeColor }}>
                 {chainStats?.activeDays ? chainStats.rate30d + "%" : t.reports.noData}
               </span>

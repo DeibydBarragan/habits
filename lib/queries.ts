@@ -69,7 +69,7 @@ async function readSummary(db: Client, owner: string, before: string) {
     })));
 }
 
-export async function getHabitsData(supabase: Client, owner: string, fullHistory = true) {
+export async function getHabitsData(supabase: Client, owner: string, fullHistory: boolean | "details" = true) {
   const [{ timeZone, today, model }, habitsResult, categoriesResult] = await Promise.all([
     getJournalCalendar(supabase),
     supabase.from("habits").select("*", { count: "exact" }).eq("user_id", owner).order("created_at"),
@@ -98,7 +98,9 @@ export async function getHabitsData(supabase: Client, owner: string, fullHistory
   const first = all.reduce((start, h) => h.starts_on && h.starts_on < start ? h.starts_on : start, recent);
   const pages = await Promise.all([
     readLogs(supabase, owner, recent, today, model ? "versioned" : "legacy"),
-    !fullHistory || first >= recent ? [] : model ? readSummary(supabase, owner, recent)
+    !fullHistory || first >= recent ? [] :
+      fullHistory === "details" ? readLogs(supabase, owner, first, shiftDate(recent, -1), model ? "versioned" : "legacy")
+      : model ? readSummary(supabase, owner, recent)
       : readLogs(supabase, owner, first, shiftDate(recent, -1), "summary"),
   ]);
   const byHabit = new Map<string, Map<string, HabitLog>>();

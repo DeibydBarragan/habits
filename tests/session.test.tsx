@@ -204,3 +204,10 @@ it("R19 · dos rutinas comparten un único cumplimiento diario", async () => {
   expect(document.body.textContent).toContain("1 / 1");
   expect(document.querySelectorAll("[data-chain-id]")).toHaveLength(2);
 });
+
+it("R21 · muestra Sin datos y oculta la variación cuando no hay días evaluables", async () => {
+  await mount(<ReportsClient {...common} habits={[habit(a, { starts_on: today })]} />);
+  expect(document.body.textContent).toContain("Sin datos");
+  expect(document.querySelector('[data-testid="comparison"]')).toBeNull();
+  expect(document.body.textContent).not.toContain(" pp");
+});

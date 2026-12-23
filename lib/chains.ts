@@ -105,10 +105,10 @@ export type ChainStats = {
 export function computeChainStats(
   chain: HabitChain,
   logsByHabit: Map<string, Map<string, HabitLog>>,
-  today: string
+  today: string, period?: {start:string; end:string}
 ): ChainStats {
-  const streak = computeChainStreak(chain.habits, logsByHabit, today, chain);
+  const streak = computeChainStreak(chain.habits, logsByHabit, today, chain, period?.end);
 
-  const { done, total, pct } = rate30(today, date => chainDay(chain.habits, logsByHabit, date, today, chain));
+  const { done, total, pct } = rate30(period?.end ?? today, date => chainDay(chain.habits, logsByHabit, date, today, chain), period?.start);
   return { streak, rate30d: pct, completedDays: done, activeDays: total };
 }

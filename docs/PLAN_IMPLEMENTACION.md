@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) implementada en la rama local `codex/fase-5`.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -140,11 +140,11 @@ Se ensayó la reversión con tres cuentas sintéticas y se verificó la [activac
 
 **Prioridad alta · 20–35 h.** Todas las gráficas y exportaciones deben poder verificarse con los registros del periodo seleccionado.
 
-- [ ] **5.1 · Periodos y consultas (4–7 h).** Incorporar 7, 30 y 90 días, mes, año, historial completo y rango personalizado. Sincronizar filtros con la URL. Cargar el calendario por mes. Comparar periodos equivalentes y mostrar el denominador evaluado.
-- [ ] **5.2 · Métricas (5–9 h).** Añadir evolución en puntos porcentuales, días perfectos, racha media, uso de protecciones, recuperación después de fallos, avance parcial y acumulado por unidad. Separar promedio de días registrados y promedio de días logrados. Desglosar por categoría, día de semana, rutina y paso.
-- [ ] **5.3 · Visualizaciones y edición (5–8 h).** Incorporar calendario anual, tendencia temporal, barras semanales, comparativa mensual y detalle de pasos pendientes. Abrir un editor por fecha con valores reales por contador. Actualizar resumen, comparativa y calendario juntos al guardar o revertir. Ofrecer tabla accesible equivalente.
-- [ ] **5.4 · Exportar y proteger el historial (3–6 h).** Permitir CSV y JSON por periodo, con fechas, unidades y versiones. Exportar solo datos de la cuenta activa. Mostrar el alcance y ofrecer la descarga antes de borrar historial. Verificar que el archivo se puede leer y que coincide con el periodo mostrado.
-- [ ] **5.5 · Resumen semanal (3–5 h).** Producir observaciones explicables sobre cambios de constancia, días de mayor cumplimiento y pasos pendientes. Mostrar muestra y periodo. Si faltan datos, omitir comparaciones. Distinguir un paso pendiente de un abandono observado.
+- [x] **5.1 · Periodos y consultas (4–7 h).** Incorporar 7, 30 y 90 días, mes, año, historial completo y rango personalizado. Sincronizar filtros con la URL. Cargar el calendario por mes. Comparar periodos equivalentes y mostrar el denominador evaluado.
+- [x] **5.2 · Métricas (5–9 h).** Añadir evolución en puntos porcentuales, días perfectos, racha media, uso de protecciones, recuperación después de fallos, avance parcial y acumulado por unidad. Separar promedio de días registrados y promedio de días logrados. Desglosar por categoría, día de semana, rutina y paso.
+- [x] **5.3 · Visualizaciones y edición (5–8 h).** Incorporar calendario anual, tendencia temporal, barras semanales, comparativa mensual y detalle de pasos pendientes. Abrir un editor por fecha con valores reales por contador. Actualizar resumen, comparativa y calendario juntos al guardar o revertir. Ofrecer tabla accesible equivalente.
+- [x] **5.4 · Exportar y proteger el historial (3–6 h).** Permitir CSV y JSON por periodo, con fechas, unidades y versiones. Exportar solo datos de la cuenta activa. Mostrar el alcance y ofrecer la descarga antes de borrar historial. Verificar que el archivo se puede leer y que coincide con el periodo mostrado.
+- [x] **5.5 · Resumen semanal (3–5 h).** Producir observaciones explicables sobre cambios de constancia, días de mayor cumplimiento y pasos pendientes. Mostrar muestra y periodo. Si faltan datos, omitir comparaciones. Distinguir un paso pendiente de un abandono observado.
 
 **Entrega y aceptación.** R20 y R21 pasan. El usuario puede explicar un porcentaje abriendo sus días de origen. Los filtros, las gráficas y la exportación coinciden tras editar un registro de hace más de seis meses.
 

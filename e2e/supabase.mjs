@@ -50,6 +50,8 @@ createServer(async (req, res) => {
     routine = null;
     created = [];
     entry = operation = null;
+    if(body.old) entry={id:crypto.randomUUID(),user_id:id,habit_id:habit.id,revision:crypto.randomUUID(),
+      date:body.old,count:2,status:"missed",counts:{__habits_partial_v1:1}};
     denyGoogle = !!body.denyGoogle;
     renewSession = !!body.renewSession;
     refreshes = 0;
@@ -118,7 +120,10 @@ createServer(async (req, res) => {
     if (pathname.endsWith("/rpc/apply_log_command")) {
       if (!versioned || !body.p_operation || body.p_habit !== habit.id) return send({}, 403);
       const previous = entry;
-      if (body.p_command.kind === "increment") {
+      if (body.p_command.kind === "set" && entry?.revision===body.p_expected && entry.date===body.p_day) {
+        entry={...entry,revision:crypto.randomUUID(),count:body.p_command.value,status:body.p_command.value>=5?"done":"missed",counts:{}};
+        operation=body.p_operation;
+      } else if (body.p_command.kind === "increment") {
         entry = { id: crypto.randomUUID(), user_id: id, habit_id: habit.id, revision: crypto.randomUUID(),
           date: body.p_day, count: 1, status: "missed", counts: { __habits_partial_v1: 1 } };
         operation = body.p_operation;
@@ -137,9 +142,12 @@ createServer(async (req, res) => {
     if (pathname.endsWith("/profiles")) return send([{ name: "Demo" }]);
     if (pathname.endsWith("/habits") && failRead) return send({ message: "Unavailable" }, 403);
     if (pathname.endsWith("/habits")) res.setHeader("Content-Range", populated ? "0-0/1" : "*/0");
+    if (pathname.endsWith("/habit_categories")) res.setHeader("Content-Range","*/0");
     if (pathname.endsWith("/habit_logs")) {
-      res.setHeader("Content-Range", entry ? "0-0/1" : "*/0");
-      return send(entry ? [entry] : []);
+      const match=entry && searchParams.getAll("date").every(filter=>filter.startsWith("gte.")?
+        entry.date>=filter.slice(4):entry.date<=filter.slice(4));
+      res.setHeader("Content-Range", match ? "0-0/1" : "*/0");
+      return send(match ? [entry] : []);
     }
     return send(pathname.endsWith("/habits") && populated ? [{...habit,archived,trashed_at:trashed}] : []);
   }

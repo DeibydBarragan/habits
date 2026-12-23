@@ -6,11 +6,11 @@ import { AppShell } from "@/components/app-shell";
 import { ReportsClient } from "@/components/reports-client";
 import { FadeIn } from "@/components/animated";
 
-export default async function InformesPage() {
+export default async function InformesPage({ searchParams }: PageProps<'/informes'>) {
   const { lang, t } = await getDictionary();
   const { supabase, user, profile, profileFailed } = await getUserAndProfile();
   if (!user) redirect("/login");
-  const agenda = profileFailed ? null : await getHabitsData(supabase, user.id).catch(() => null);
+  const agenda = profileFailed ? null : await getHabitsData(supabase, user.id, "details").catch(() => null);
   if (!agenda) return <ReadBoundary key={user.id} lang={lang} />;
   const { habits, categories, byHabit, today, timeZone } = agenda;
   return (
@@ -20,7 +20,7 @@ export default async function InformesPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.reports.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.reports.subtitle}</p>
         </FadeIn>
-        <ReportsClient habits={habits} categories={categories} key={user.id} timeZone={timeZone} routines={agenda.routines} logsByHabit={byHabit} today={today} />
+        <ReportsClient query={await searchParams} habits={habits} categories={categories} key={user.id} timeZone={timeZone} routines={agenda.routines} logsByHabit={byHabit} today={today} />
       </AppShell>
     </ReadBoundary>
   );
