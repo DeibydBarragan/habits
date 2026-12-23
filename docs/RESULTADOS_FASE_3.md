@@ -1,8 +1,12 @@
 # Habits · Fase 3 · Historial y migración
 
-22 de diciembre de 2026 · Rama local `codex/fase-3` · Base [fase 2 publicada](RESULTADOS_FASES_1_Y_2.md).
+22 de diciembre de 2026 · Publicada en [main](https://github.com/DeibydBarragan/habits/commit/9a7245e643d60dffd2d68207a9a15aba96adc4d1) y activa en [producción](https://habits-gamma-ten.vercel.app). [GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51199927608) terminó correctamente.
 
-**La migración pasó en PostgreSQL temporal. El proyecto Supabase de Habits sigue con su esquema anterior.** Las consultas REST con `limit=0` devolvieron HTTP 200 para las 34 columnas de las cuatro tablas originales. La consulta de `habit_versions` devolvió HTTP 404 con `PGRST205`. El complemento de Supabase no estaba disponible en esta sesión. El acceso público de la aplicación no permite contrastar todas las políticas, restricciones y límites ni administrar respaldos. No se leyó el contenido de los registros reales ni se hicieron cambios remotos de base de datos.
+## Activación en Supabase
+
+Se verificaron la referencia de `supabase-habits`, las cuatro tablas originales, sus políticas y restricciones y PostgreSQL 17. Se guardó una copia por cuenta en `journal.pre_phase3`, dentro de la misma base y sin acceso desde el cliente. La restauración externa con pg_dump se ensayó únicamente con datos sintéticos.
+
+Las migraciones registradas son `20261223000043`, `20261223000114` y `20261223000156`. Las cuatro restricciones de propietario quedaron validadas. La cuenta única se preparó dos veces con `America/Bogota` según la hora del equipo. Se verificó la igualdad de los 17 hábitos y 4 registros originales del 7 de diciembre, incluidos estados, fechas y cantidades, y se obtuvieron 17 versiones, 3 rutinas, 17 pasos y 5 mediciones. No quedaron incidencias ni registros sin versión. Se activó la cuenta después del despliegue de Vercel con `HABITS_PHASE3=1`. Se comprobó la activación por SQL. No se escribieron registros de prueba en producción. Las cuentas nuevas requieren preparación y activación propias.
 
 ## Qué se comprobó
 
@@ -15,11 +19,11 @@
 | R15 · Rutinas | Dos pasadas conservaron dos rutinas, cuatro pasos, un registro diario de C compartido por A y B, y 180 valores del contador original. Un enlace a un hábito archivado y una medición de un contador desconocido quedaron en `journal.issues`. La activación de esa cuenta se rechazó. Se rechazaron también pasos solapados. |
 | R16 · Vigencias y reversión | Cinco incrementos cumplieron la meta de enero de 2025 y quedaron parciales frente a la meta de diez de febrero. En otra cuenta se escribió, se volvió al modo anterior, se editó y se reactivó conservando el cambio. Se bloqueó una reversión que habría ocultado versiones históricas. |
 
-Pasaron ESLint, TypeScript, 31 pruebas de Vitest, las pruebas de PostgreSQL, 10 escenarios de Playwright en Chromium y la compilación de producción. [El ensayo SQL](../supabase/tests/test-db.mjs) ejecuta el esquema del repositorio y reemplaza únicamente la infraestructura de autenticación necesaria para los roles y `auth.uid()`. [El navegador](../e2e/access.spec.ts) usa un servidor HTTP local que simula Auth y PostgREST. La cobertura de ambos entornos se complementa. Falta verificar el conjunto en un proyecto Supabase de prueba.
+Pasaron ESLint, TypeScript, 31 pruebas de Vitest, las pruebas de PostgreSQL, 10 escenarios de Playwright en Chromium y la compilación de producción. [El ensayo SQL](../supabase/tests/test-db.mjs) ejecuta el esquema del repositorio y reemplaza únicamente la infraestructura de autenticación necesaria para los roles y `auth.uid()`. [El navegador](../e2e/access.spec.ts) usa un servidor HTTP local que simula Auth y PostgREST. La cobertura de ambos entornos se complementa. La prueba de navegador autenticada se realizó contra la API simulada.
 
 ## Comportamiento y límites
 
-- La aplicación distingue la instalación de la [migración](../supabase/migrations/20261222212521_journal_history.sql) de la activación de cada cuenta. El servidor lee `HABITS_PHASE3`, desactivado por defecto. Con valor `1` consulta `journal_model()`. Si la cuenta está inactiva recibe el modelo anterior. Un error de consulta detiene la lectura.
+- La aplicación distingue la instalación de la [migración](../supabase/migrations/20261223000114_journal_history.sql) de la activación de cada cuenta. El servidor lee `HABITS_PHASE3`, desactivado por defecto. Con valor `1` consulta `journal_model()`. Si la cuenta está inactiva recibe el modelo anterior. Un error de consulta detiene la lectura.
 - El detalle de los últimos seis meses de calendario se entrega por páginas ordenadas por fecha e identificador de hábito. Se verifica el total y se rechazan páginas duplicadas o incompletas. Los meses anteriores se descargan al abrirlos. Para rachas, las cuentas activadas reciben los cumplimientos anteriores agrupados por hábito. Los días ya cerrados sin éxito se evalúan con el calendario vigente. Cada edición vuelve a calcular la serie completa, con un coste proporcional a su duración.
 - Una versión empieza en `valid_from` y termina al comenzar la siguiente. La fecha de fin de un paso es exclusiva. Las pausas incluyen ambas fechas. Los cambios del editor actual rigen desde el día de la cuenta. Se impide cambiar la estructura o unidad de los contadores que ya tienen un registro ese día. Los máximos de evitación admiten cero en cuentas activadas.
 - El primer periodo se marca como estimado a partir de la creación o del primer registro anterior conocido. Las rutinas migradas empiezan en la fecha del miembro más reciente. Las metas y composiciones anteriores a los datos disponibles se desconocen. La marca `estimated` permite revisar el periodo. El editor visual de rutinas independientes corresponde a la fase 4.
@@ -55,7 +59,7 @@ select kind, source_id, details from journal.issues where user_id = :'owner'::uu
 ```
 
 4. Comparar el inventario por cuenta y día, las claves y las cantidades por contador. La preparación aborta si modifica datos originales. Documentar cualquier diferencia de porcentaje por recuperación de historial, días de descanso o pasos compartidos. Si no se explica, mantener la cuenta inactiva. Resolver las incidencias preservando el JSON y las decisiones originales. Corregir vigencias únicamente con evidencia, reconciliar los registros afectados y archivar la resolución antes de retirar cada incidencia revisada. Repetir la preparación y volver a comparar.
-5. Activar la cuenta solo después de la conciliación. Comprobar en dos sesiones la concurrencia, el reintento, el calendario, los totales y el aislamiento antes de ampliar el lote. Tras conciliar todas las cuentas, validar las restricciones de propietario que se crearon con `NOT VALID` para conservar las anomalías preexistentes.
+5. Activar la cuenta solo después de la conciliación. Comprobar en dos sesiones la concurrencia, el reintento, el calendario, los totales y el aislamiento antes de ampliar el lote. En proyectos con incidencias, diferir la tercera migración hasta conciliar todas las cuentas y validar las restricciones de propietario que se crearon con `NOT VALID` para conservar las anomalías preexistentes.
 
 ```sql
 select journal.activate(:'owner'::uuid, true);

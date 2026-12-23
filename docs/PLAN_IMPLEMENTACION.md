@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) implementada y probada en `codex/fase-3`. Falta la activación en Supabase.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -90,15 +90,15 @@ Estas reglas resuelven las ambigüedades detectadas y sirven de referencia para 
 
 ## Fase 3 · Migrar los datos sin perder historial
 
-**Prioridad alta · 24–40 h.** Se comprobaron las 34 columnas originales por la API del proyecto y se ensayó la migración en PostgreSQL 17. La revisión de políticas, restricciones, límites y datos reales sigue pendiente antes de activar una cuenta. Las casillas completadas indican validación en el entorno aislado.
+**Prioridad alta · 24–40 h.** Se comprobaron las 34 columnas originales por la API del proyecto y se ensayó la migración en PostgreSQL 17. Se revisaron las políticas y restricciones y se conciliaron los datos de la única cuenta del proyecto.
 
 - [x] **3.1 · Preparar migraciones y recuperación (4–6 h).** Crear `supabase/migrations/`, una base de pruebas y datos reproducibles. Medir filas, fechas extremas y totales por cuenta. Ensayar respaldo y restauración en un entorno aislado. Documentar cómo volver a la versión anterior.
 - [x] **3.2 · Reforzar las escrituras (5–8 h).** Garantizar la coincidencia de propietario en cada relación y aplicar RLS a tablas nuevas. Validar días, metas, horarios, nombres y contadores. Implementar incremento atómico en PostgreSQL, identificador único de operación y control de versión para ediciones y deshacer. Probar dos sesiones simultáneas y dos cuentas distintas.
 - [x] **3.3 · Recuperar el historial real (5–8 h).** Sustituir el límite global de 1.500 filas y la ventana de 180 días por consultas por fecha, paginación estable y resúmenes históricos. Eliminar los topes de 400 días activos y 1.200 días de calendario del cálculo de récord. Recalcular desde la primera fecha afectada cuando cambie un registro anterior.
 - [x] **3.4 · Independizar cadenas y versionar objetivos (6–10 h).** Crear rutinas con nombre, vigencia, horario y orden. Migrar los enlaces actuales y preservar el orden de los pasos. Versionar objetivos, días y pertenencia a rutinas. Mantener la relación entre valores históricos y los identificadores originales de contadores.
-- [ ] **3.5 · Conciliar y activar (4–8 h).** Comparar resultados por cuenta y fecha, ejecutar la migración dos veces en pruebas y comprobar que la segunda ejecución no duplica filas. Activar lecturas nuevas de forma gradual y ensayar la reversión con datos creados después del cambio.
+- [x] **3.5 · Conciliar y activar (4–8 h).** Comparar resultados por cuenta y fecha, ejecutar la migración dos veces en pruebas y comprobar que la segunda ejecución no duplica filas. Activar lecturas nuevas de forma gradual y ensayar la reversión con datos creados después del cambio.
 
-El ensayo de 3.5 pasó con tres cuentas sintéticas. El [procedimiento de activación y reversión](RESULTADOS_FASE_3.md) detalla la parte pendiente en el proyecto real.
+Se ensayó la reversión con tres cuentas sintéticas y se verificó la [activación en producción](RESULTADOS_FASE_3.md).
 
 ### Modelo objetivo
 
