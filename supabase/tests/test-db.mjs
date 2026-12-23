@@ -190,7 +190,11 @@ try {
   assert.throws(()=>sql(as(owner,"select * from claim_due_push()")),/permission denied/);
   assert.equal(sql(as(third,`select defer_push('${device}','${walk}',false)`)),"f");
   const claim="set role service_role;select count(*) from claim_due_push()";
-  assert.equal(sql(claim),"1");
+  const ticket=sql("insert into journal.dispatch_tickets default values returning ticket");
+  const consume="set role anon; select count(*) from public.consume_dispatch('"+ticket+"')";
+  assert.throws(()=>sql("set role anon;select * from journal.dispatch_tickets"),/permission denied/);
+  assert.equal(sql(consume),"1");
+  assert.throws(()=>sql(consume),/expired dispatch/);
   assert.equal(sql(claim),"0");
   sql(as(owner,`select defer_push('${device}','${walk}',false)`));
   assert.equal(sql(claim),"0");

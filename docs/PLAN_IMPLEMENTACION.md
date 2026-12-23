@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) en `codex/fase-6` con pruebas locales.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) con migraciones aplicadas en Supabase y notificaciones configuradas en Vercel.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 

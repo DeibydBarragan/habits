@@ -1,6 +1,6 @@
 # Habits · Fase 6 · Programación y sesiones guiadas
 
-Rama local `codex/fase-6` sobre la [fase 5 publicada](RESULTADOS_FASE_5.md). Producción permanece en la fase 5.
+Fase 6 sobre la [fase 5](RESULTADOS_FASE_5.md). Las tres migraciones están aplicadas en supabase-habits. Se verificaron 17 hábitos, 3 rutinas y 4 registros con la misma huella del historial. Todas las tablas públicas y de journal tienen RLS.
 
 ## Cómo usarlo
 
@@ -16,12 +16,13 @@ La programación contiene hora, zona, días y silencio, incluido el que atravies
 
 La suscripción al navegador requiere una acción explícita. Con Web Push configurado, el dispositivo se registra con un identificador propio. Las suscripciones y las reservas de entrega permanecen en el esquema privado. El mensaje de fondo es genérico. El proceso reserva hasta 100 entregas por ejecución y evita duplicados entre ejecuciones concurrentes. Comprueba horario, actividad, pausas y cumplimiento antes de reservar. Una entrega ya enviada puede llegar aunque se complete el hábito inmediatamente después. El proceso informa los errores de entrega y no reintenta automáticamente una reserva enviada al proveedor.
 
-## Preparación del despliegue
+## Despliegue
 
-1. Aplicar en orden [programación y sesiones](../supabase/migrations/20261223033000_guided_schedules.sql) y [suscripciones por dispositivo](../supabase/migrations/20261223033100_device_notifications.sql) al proyecto de Habits. Mantener el diario versionado activo. Verificar el modelo y las políticas antes de publicar la interfaz.
-2. Configurar `NEXT_PUBLIC_VAPID_KEY` en la compilación del cliente y en el entorno del programador. El programa de servidor también necesita `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`. Las claves privadas quedan únicamente en el entorno del proceso de servidor.
-3. Programar `npm run reminders` cada minuto en un ejecutor de servidor con Node y las dependencias del proyecto. Sin claves de Web Push, la aplicación conserva los avisos internos y puede usar notificaciones locales mientras Hoy está abierto.
-4. Probar con permiso explícito en un dispositivo compatible. Verificar recepción en segundo plano, posposición, cancelación y baja de la suscripción. La ejecución real del programador, la configuración de claves y la entrega en dispositivos físicos quedan pendientes. El punto 6.4 sigue abierto hasta entonces.
+Se instalaron [programación y sesiones](../supabase/migrations/20261223033000_guided_schedules.sql), [suscripciones](../supabase/migrations/20261223033100_device_notifications.sql) y [autorizaciones de un solo uso](../supabase/migrations/20261223033200_push_dispatch.sql). Vercel tiene la clave VAPID pública, la privada sensible y el origen de contacto en producción.
+
+[El programador](../supabase/enable-reminders.sql) ejecuta una comprobación cada minuto y solo llama a Vercel si hay dispositivos con recordatorios o una prueba explícita. Cada llamada usa un identificador aleatorio que caduca en 75 segundos y solo permite una reserva. El servidor usa la clave pública de Supabase para canjearlo. No se requiere guardar la clave de servicio en Vercel. No ejecutar simultáneamente el emisor manual y el programado. Para detener el programa se puede usar `select cron.unschedule('habits-reminders')`.
+
+Cada navegador necesita autorización explícita desde Hoy. La recepción de una notificación real con la aplicación cerrada requiere una suscripción y permiso en el dispositivo.
 
 ## Evidencia local
 
