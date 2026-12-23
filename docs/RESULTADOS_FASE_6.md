@@ -35,3 +35,9 @@ Cada navegador necesita autorización explícita desde Hoy. La recepción de una
 Se utilizó PostgreSQL temporal y el servidor HTTP simulado de las pruebas de navegador. No se enviaron notificaciones a usuarios reales.
 
 Pasaron ESLint, la comprobación de tipos, 46 pruebas de Vitest, 15 escenarios de Chromium, las migraciones con restauración en PostgreSQL temporal y la compilación de producción. PostgreSQL comprobó también la separación de cuentas, los permisos del programador y la exclusión de recordatorios duplicados, pospuestos, archivados y completados.
+
+## Verificación en producción
+
+La fase quedó publicada en [Habits](https://habits-gamma-ten.vercel.app) desde `main` en `00911d2`. Pasó la [ejecución de GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51234424180). En la cuenta Habits and expenses, el trabajo `habits-reminders` quedó activo cada minuto y se comprobó una ejecución correcta.
+
+La prueba de Supabase a Vercel recibió HTTP 200 con cero reservas y cero fallos. La autorización se consumió y una petición sin autorización recibió HTTP 403. Había cero dispositivos suscritos. Falta comprobar la recepción con la aplicación cerrada en un dispositivo que acepte el permiso.

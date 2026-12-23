@@ -7,14 +7,14 @@ import { getServerCalendar } from "@/lib/date-server";
 import { canEditDay, isISODate, type HabitLog } from "@/lib/types";
 import { writeSchema, receiptSchema, type Write, applyCommand, commandSchema, decodeLog, encodeCounts, snapshot, type LogCommand, type LogValue } from "@/lib/domain/logs";
 
-export async function changeLog(habitId: string, date: string, command: LogCommand, write?: Write): Promise<
+export async function changeLog(habitId: string, date: string, command: LogCommand, write?: Write, owner?:string): Promise<
   { error: "auth" | "saveFail" | "conflict" } | { row: HabitLog | null; previous: LogValue | null }
 > {
   const parsed = commandSchema.safeParse(command);
   if (!parsed.success || !idSchema.safeParse(habitId).success || !isISODate(date)) return { error: "saveFail" };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "auth" };
+  if (!user || (owner!==undefined && owner!==user.id)) return { error: "auth" };
   if (write) {
     const request = writeSchema.safeParse(write);
     if (process.env.HABITS_PHASE3 !== "1" || !request.success) return { error: "saveFail" };

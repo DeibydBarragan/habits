@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { enqueue, account, openAgenda } from "@/lib/offline";
 import { changeLog } from "@/actions/logs";
 import { loadMonth } from "@/actions/history";
 import { detailStart } from "@/lib/streak";
@@ -18,7 +19,8 @@ export function useLocalDay(initial: string, serverZone?: string, pinned = false
       const zone = pinned ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (current !== today) setToday(current);
       if (current !== initial || (zone && zone !== serverZone)) {
-        if (zone) document.cookie = "user-tz=" + encodeURIComponent(zone) + ";path=/;max-age=31536000;SameSite=Lax";
+        if (zone)
+          document.cookie = "user-tz=" + encodeURIComponent(zone) + ";path=/;max-age=31536000;SameSite=Lax";
         router.refresh();
       }
     };
@@ -52,10 +54,14 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
   useEffect(() => {
     if (!remote || !owner) return;
     let disposed = false;
-    loadMonth(month, owner).catch(() => null).then(rows => {
-      if (!disposed) setPage({ key, rows });
-    });
-    return () => { disposed = true; };
+    loadMonth(month, owner)
+      .catch(() => null)
+      .then((rows) => {
+        if (!disposed) setPage({ key, rows });
+      });
+    return () => {
+      disposed = true;
+    };
   }, [key, owner, remote, month]);
 
   const state = !remote ? "ready" : page?.key !== key ? "loading" : page.rows ? "ready" : "error";
@@ -95,8 +101,14 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
   }, [pending, confirmed]);
 
   async function save(habit: Habit, date: string, command: LogCommand, retryWrite?: Write) {
-    if (locked.current || state !== "ready" || habit.user_id !== owner ||
-        date.slice(0, 7) !== month || !canEditDay(habit, date, today)) return false;
+    if (
+      locked.current ||
+      state !== "ready" ||
+      habit.user_id !== owner ||
+      date.slice(0, 7) !== month ||
+      !canEditDay(habit, date, today)
+    )
+      return false;
     locked.current = true;
     setFailed(null);
     const habitId = habit.id;
@@ -109,18 +121,45 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
       }
       const value = applyCommand(habitAt(habit, date), snapshot(existing), command);
       setPending({ habitId, date, log: value && { ...value, date, id, habit_id: habitId, user_id: owner } });
-      const result = write ? await changeLog(habitId, date, command, write) : await changeLog(habitId, date, command);
+      if (write && "indexedDB" in window && date === today) {
+        const local = await account(owner).catch(() => null);
+        if (local?.agenda?.date === date && (!navigator.onLine || local.queue.length)) {
+          await enqueue(owner, habit.id, date, command, write);
+          openAgenda();
+          return true;
+        }
+      }
+      const result = write
+        ? await changeLog(habitId, date, command, write)
+        : await changeLog(habitId, date, command);
       if ("error" in result) {
         setFailed({ habit, date, command, write, conflict: result.error === "conflict" });
         return false;
       }
-      setChanges(prev => new Map(prev).set(id, { habitId, date, log: result.row }));
-      const undoWrite = write && command.kind !== "undo" ? {
-        operationId: crypto.randomUUID(), undoOf: write.operationId, expected: result.row?.revision ?? null,
-      } : undefined;
+      setChanges((prev) => new Map(prev).set(id, { habitId, date, log: result.row }));
+      const undoWrite =
+        write && command.kind !== "undo"
+          ? {
+              operationId: crypto.randomUUID(),
+              undoOf: write.operationId,
+              expected: result.row?.revision ?? null,
+            }
+          : undefined;
       setLast(command.kind === "undo" ? null : { habit, date, previous: result.previous, write: undoWrite });
       return true;
-    } catch {
+    } catch (error) {
+      if (
+        write &&
+        "indexedDB" in window &&
+        date === today &&
+        (!navigator.onLine || error instanceof TypeError)
+      ) {
+        try {
+          await enqueue(owner, habit.id, date, command, write);
+          openAgenda();
+          return true;
+        } catch {}
+      }
       setFailed({ habit, date, command, write });
       return false;
     } finally {
@@ -130,13 +169,21 @@ export function useJournal(owner: string, today: string, month: string, base: Lo
   }
 
   return {
-    state, logs, confirmed, pending, save,
-    reload: () => setAttempt(n => n + 1),
+    state,
+    logs,
+    confirmed,
+    pending,
+    save,
+    reload: () => setAttempt((n) => n + 1),
     failedHabit: failed?.habit.id,
     conflict: failed?.conflict,
-    retry: failed && !failed.conflict && failed.date.slice(0, 7) === month
-      ? () => save(failed.habit, failed.date, failed.command, failed.write) : undefined,
-    undo: last && last.date.slice(0, 7) === month
-      ? () => save(last.habit, last.date, { kind: "undo", previous: last.previous }, last.write) : undefined,
+    retry:
+      failed && !failed.conflict && failed.date.slice(0, 7) === month
+        ? () => save(failed.habit, failed.date, failed.command, failed.write)
+        : undefined,
+    undo:
+      last && last.date.slice(0, 7) === month
+        ? () => save(last.habit, last.date, { kind: "undo", previous: last.previous }, last.write)
+        : undefined,
   };
 }

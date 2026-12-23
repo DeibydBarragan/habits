@@ -17,7 +17,7 @@ export default async function HabitosPage({searchParams}: {searchParams: Promise
   const streaks = Object.fromEntries(habits.map(h => [h.id, habitStreak(h, byHabit, today)]));
   return (
     <ReadBoundary key={user.id} lang={lang}>
-      <AppShell lang={lang} name={profile?.name}>
+      <AppShell owner={user.id} lang={lang} name={profile?.name}>
         <HabitsClient archived={agenda.archived} create={(await searchParams).nuevo==="1"} key={user.id} timeZone={timeZone} routines={agenda.routines} habits={habits} categories={categories} streaks={streaks} logsByHabit={byHabit} today={today} />
       </AppShell>
     </ReadBoundary>

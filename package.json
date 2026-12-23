@@ -4,6 +4,10 @@
   "private": true,
   "scripts": {
     "reminders": "node scripts/send-reminders.mjs",
+    "offline:build": "esbuild offline/main.ts --bundle --minify --platform=browser --target=es2020 --outfile=public/agenda.js",
+    "prebuild": "npm run offline:build",
+    "prebuild:e2e": "npm run offline:build",
+    "predev": "npm run offline:build",
     "dev": "next dev",
     "tunnel": "npx cloudflared tunnel --url http://localhost:3000",
     "build": "next build",
@@ -36,6 +40,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
     "eslint-plugin-react-hooks": "^7.1.1",

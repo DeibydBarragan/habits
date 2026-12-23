@@ -45,3 +45,5 @@ next-env.d.ts
 /playwright-report/
 
 /supabase/.temp/
+
+/public/agenda.js

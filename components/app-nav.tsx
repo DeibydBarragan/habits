@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { account, activate, active, flush } from "@/lib/offline";
+import { useEffect, useTransition } from "react";
 import { signOut } from "@/actions/auth";
 import { attempt } from "@/lib/result";
 import { Button, Tabs, toast } from "@heroui/react";
@@ -9,23 +10,62 @@ import { LanguageToggle, useLang } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function AppNav({
+  owner,
   name,
   containerClass = "max-w-xl md:max-w-4xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1536px]",
 }: {
+  owner: string;
   name?: string | null;
   containerClass?: string;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
+  useEffect(() => {
+    if (!("indexedDB" in window)) return;
+    let disposed = false;
+    async function sync(force = false) {
+      if (disposed || !navigator.onLine || (await active()) !== owner) return;
+      const count = await flush(owner, force);
+      if (count && !disposed) router.refresh();
+    }
+    const reconnect = () => void sync(true).catch(() => {});
+    void activate(owner)
+      .then(reconnect)
+      .catch(() => {});
+    window.addEventListener("online", reconnect);
+    const retry = setInterval(() => void sync().catch(() => {}), 10000);
+    return () => {
+      disposed = true;
+      clearInterval(retry);
+      window.removeEventListener("online", reconnect);
+    };
+  }, [owner, router]);
   function logout() {
     startTransition(async () => {
+      if ("indexedDB" in window) {
+        const state = await account(owner).catch(() => null);
+        if (
+          state?.queue.length &&
+          !window.confirm(
+            lang === "es"
+              ? "Hay cambios pendientes en este dispositivo. Solo se enviarán cuando vuelvas a esta cuenta. ¿Salir?"
+              : "Pending edits will sync when you return to this account. Sign out?",
+          )
+        )
+          return;
+        if ((await active().catch(() => "")) === owner) await activate("").catch(() => {});
+      }
       if ("serviceWorker" in navigator && "PushManager" in window) {
         try {
           const registration = await navigator.serviceWorker.getRegistration();
           const sub = await registration?.pushManager.getSubscription();
           if (sub) await sub.unsubscribe();
-          for (const key of Object.keys(localStorage)) if (key.startsWith("habits:notify:")) localStorage.removeItem(key);
-        } catch { /* Logout must remain available without browser permissions. */ }
+          for (const key of Object.keys(localStorage))
+            if (key.startsWith("habits:notify:")) localStorage.removeItem(key);
+        } catch {
+          /* Logout must remain available without browser permissions. */
+        }
       }
       const result = await attempt(signOut());
       if (result.error === "logout") window.location.replace("/login?error=logout");
@@ -34,7 +74,7 @@ export function AppNav({
     });
   }
   const pathname = usePathname();
-  const router = useRouter();
+
   const firstName = name?.trim().split(/\s+/)[0];
 
   const LINKS = [

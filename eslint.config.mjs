@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "out/**",
     "build/**",
+    "public/agenda.js",
     "next-env.d.ts",
   ]),
 ]);

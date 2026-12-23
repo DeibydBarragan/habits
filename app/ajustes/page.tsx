@@ -16,7 +16,7 @@ export default async function AjustesPage() {
   const hasPassword = providers.includes("email");
   return (
     <ReadBoundary key={user.id} lang={lang}>
-      <AppShell lang={lang} name={profile?.name}>
+      <AppShell owner={user.id} lang={lang} name={profile?.name}>
         <FadeIn>
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.settings.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.settings.subtitle}</p>

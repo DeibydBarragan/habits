@@ -19,6 +19,8 @@ let routine;
 let created = [];
 let plans=[], sessions=[],pauses=[];
 let entry = null;
+const receipts=new Map();
+let otherAccount=false;
 let operation = null;
 let denyGoogle = false;
 let renewSession = false;
@@ -39,7 +41,7 @@ createServer(async (req, res) => {
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(value));
   }
-  if (pathname === "/") return send({ link, passwordChanged, refreshes, sessions });
+  if (pathname === "/") return send({ link, passwordChanged, refreshes, sessions,operations:receipts.size,count:entry?.count });
   if (pathname === "/scenario") {
     failRead = !!body.failRead;
     failWrite = !!body.failWrite;
@@ -51,7 +53,7 @@ createServer(async (req, res) => {
     versioned = !!body.versioned;
     routine = null;
     created = [];
-    entry = operation = null;
+    otherAccount=false;entry = operation = null;receipts.clear();
     if(body.old) entry={id:crypto.randomUUID(),user_id:id,habit_id:habit.id,revision:crypto.randomUUID(),
       date:body.old,count:2,status:"missed",counts:{__habits_partial_v1:1}};
     denyGoogle = !!body.denyGoogle;
@@ -69,9 +71,10 @@ createServer(async (req, res) => {
     res.writeHead(302, { location: target.href });
     return res.end();
   }
+  if(pathname==="/identity"){otherAccount=!!body.other;return send({});}
   if (pathname === "/auth/v1/user") {
     if (req.method === "PUT") passwordChanged = !!body.password;
-    return send(user);
+    return send(otherAccount?{...user,id:"30000000-1111-4111-8111-111111111111"}:user);
   }
   if (pathname === "/auth/v1/logout") return failLogout ? send({ message: "Unavailable" }, 422) : send({}, 204);
   if (pathname === "/auth/v1/token") {
@@ -132,6 +135,8 @@ createServer(async (req, res) => {
     } : null);
     if (pathname.endsWith("/rpc/apply_log_command")) {
       if (!versioned || !body.p_operation || body.p_habit !== habit.id) return send({}, 403);
+      if(receipts.has(body.p_operation))return send(receipts.get(body.p_operation));
+      if(body.p_command.kind!=="increment" && (entry?.revision??null)!==body.p_expected)return send({error:"conflict"});
       const previous = entry;
       if (body.p_command.kind==="mark"){
         entry={id:crypto.randomUUID(),user_id:id,habit_id:habit.id,revision:crypto.randomUUID(),date:body.p_day,count:null,counts:{},status:body.p_command.status};
@@ -140,11 +145,12 @@ createServer(async (req, res) => {
         operation=body.p_operation;
       } else if (body.p_command.kind === "increment") {
         entry = { id: crypto.randomUUID(), user_id: id, habit_id: habit.id, revision: crypto.randomUUID(),
-          date: body.p_day, count: 1, status: "missed", counts: { __habits_partial_v1: 1 } };
+          date: body.p_day, count:(previous?.count??0)+1, status:(previous?.count??0)>=4?"done":"missed",counts:(previous?.count??0)>=4?{}:{__habits_partial_v1:1} };
         operation = body.p_operation;
       } else if (body.p_command.kind === "undo" && body.p_command.undoOf === operation &&
         body.p_expected === entry?.revision) entry = null;
       else return send({error:"conflict"});
+      receipts.set(body.p_operation,{row:entry,previous});
       return send({ row: entry, previous });
     }
     if (versioned && pathname.endsWith("/habits") && req.method === "PATCH" && !failWrite) {

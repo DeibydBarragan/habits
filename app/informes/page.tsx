@@ -15,7 +15,7 @@ export default async function InformesPage({ searchParams }: PageProps<'/informe
   const { habits, categories, byHabit, today, timeZone } = agenda;
   return (
     <ReadBoundary key={user.id} lang={lang}>
-      <AppShell lang={lang} name={profile?.name}>
+      <AppShell owner={user.id} lang={lang} name={profile?.name}>
         <FadeIn>
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.reports.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.reports.subtitle}</p>

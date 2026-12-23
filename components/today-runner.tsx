@@ -6,6 +6,7 @@ import { Button, Modal, toast, useOverlayState } from "@heroui/react";
 import {GuidedClock,BreakClock} from "./guided-clock";
 import {ScheduleNotices} from "./schedule-notices";
 import {paused} from "@/lib/domain/plans";
+import {OfflineStatus} from "./offline-status";
 import { DateNavigator } from "./today-date-navigator";
 import { CardQueue } from "./today-card-queue";
 import { useJournal, useLocalDay } from "./use-journal";
@@ -202,6 +203,7 @@ function TodaySession({ timeZone,routines, habits, allHabits, categories, logsBy
   return (
     <>
       <DateNavigator today={today} selectedDate={selectedDate} handleSelectDate={handleSelectDate} />
+      {routines && selectedDate===today && <OfflineStatus saving={saving} habits={activeHabits} logs={journal.confirmed} owner={fullHabitsList[0]?.user_id} today={today} lang={lang}/>}
       {/* Habits View: List or Chain */}
       <JournalNotice journal={journal} />
       {!state.isOpen && routines && <GuidedClock habits={fullHabitsList} zone={timeZone}/>}

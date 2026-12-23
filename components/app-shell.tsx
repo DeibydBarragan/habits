@@ -6,11 +6,13 @@ import { MotionProvider } from "@/components/animated";
 import type { Lang } from "@/lib/i18n/dictionaries";
 
 export function AppShell({
+  owner,
   lang,
   name,
   children,
   className,
 }: {
+  owner:string;
   lang: Lang;
   name?: string | null;
   children: React.ReactNode;
@@ -20,7 +22,7 @@ export function AppShell({
   return (
     <LanguageProvider lang={lang}>
       <MotionProvider>
-        <AppNav name={name} containerClass={containerClass} />
+        <AppNav owner={owner} name={name} containerClass={containerClass} />
         <main
           id="main-content"
           className={`mx-auto flex w-full flex-col gap-5 px-4 sm:px-6 py-6 ${containerClass}`}
