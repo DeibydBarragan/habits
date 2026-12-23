@@ -153,6 +153,26 @@ try {
   const zero = command({kind:"increment",delta:-1},randomUUID(),null,now,other);
   assert.equal(JSON.parse(sql(as(third, zero))).row.status, "done");
   assert.equal(JSON.parse(sql(as(third, command(bump,randomUUID(),null,now,other)))).row.status, "missed");
+  sql(as(owner, `update habits set increment_by=3 where id='${habit}'`));
+  const amount = JSON.parse(sql(as(owner,command(bump,randomUUID(),null,"2025-08-02"))));
+  assert.equal(amount.row.count,3);
+  const absolute = command({kind:"set",value:8},randomUUID(),amount.row.revision,"2025-08-02");
+  assert.equal(JSON.parse(sql(as(owner,absolute))).row.count,8);
+  assert.equal(JSON.parse(sql(as(owner,command({kind:"set",value:3},randomUUID(),amount.row.revision,"2025-08-02")))).error,"conflict");
+  const routine = (id, steps, disable=false) =>
+    `select save_routine(${id ? "'"+id+"'" : "null"},'Routine','08:30','${JSON.stringify(steps)}',${disable})`;
+  const rid = sql(as(owner, routine(null, [{id:habit},{name:"Walk"}])));
+  const walk = sql(`select habit_id from chain_habits where chain_id='${rid}' and position=2`);
+  sql(as(owner,routine(rid,[{id:walk},{id:habit}])));
+  assert.throws(() => sql(as(owner,routine(rid,[{name:"Rollback"},{id:other}]))), /invalid step/);
+  assert.equal(sql("select count(*) from habits where name='Rollback'"), "0");
+  assert.equal(sql(`select habit_id from chain_habits where chain_id='${rid}' and position=1`), walk);
+  assert.throws(() => sql(as(third,routine(rid,[],true))), /unknown routine/);
+  sql(as(owner,`update habits set archived=true where id='${habit}';update habits set archived=false where id='${habit}'`));
+  assert.equal(sql("select count(*) from habit_logs"), String(Number(countBeforeReset)+3));
+  sql(as(owner,routine(rid,[],true)));
+  assert.equal(sql(`select valid_until is not null from chains where id='${rid}'`), "t");
+  console.log("R17/R18 · reorder, atomic rollback, ownership, archive and restore verified");
   backupAndVerify("after_upgrade");
   assert.equal(sql("select count(*) from log_operations","after_upgrade"), sql("select count(*) from log_operations"));
   sql(as(third, "select delete_my_account()"));

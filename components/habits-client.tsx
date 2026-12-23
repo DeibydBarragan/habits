@@ -2,6 +2,9 @@
 
 import type { Routine } from "@/lib/types";
 
+import { archiveHabit, deleteHabit } from "@/actions/habits";
+import { attempt } from "@/lib/result";
+import { RoutineEditor } from "./routine-editor";
 import { useState } from "react";
 import { useLocalDay } from "./use-journal";
 import { useRouter } from "next/navigation";
@@ -40,6 +43,8 @@ type Props = {
   streaks: Record<string, Streak>;
   logsByHabit?: Map<string, Map<string, HabitLog>>;
   routines?: Routine[];
+  create?: boolean;
+  archived?: {id:string;name:string;trash:boolean}[];
   timeZone?: string;
   today?: string;
 };
@@ -50,12 +55,22 @@ export function HabitsClient({
   streaks,
   logsByHabit = new Map(),
   routines,
+  create,
+  archived = [],
   timeZone,
   today: initialToday = toLocalISODate(),
 }: Props) {
   const { t } = useLang();
   const router = useRouter();
-  const createModal = useOverlayState();
+  const createModal = useOverlayState({defaultOpen:create});
+  const [newRoutine,setNewRoutine] = useState(false);
+  const {lang} = useLang();
+  const [restoreError,setRestoreError] = useState(false);
+  const es = lang === "es";
+  async function changeArchive(id:string, trash:boolean) {
+    const result = await attempt(trash ? deleteHabit(id) : archiveHabit(id,false));
+    setRestoreError(!!result.error);
+  }
   const editModal = useOverlayState();
   const catCreateModal = useOverlayState();
   const catEditModal = useOverlayState();
@@ -88,6 +103,7 @@ export function HabitsClient({
           <p className="mt-1 text-sm text-muted">{t.habit.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
+          {routines && <Button variant="secondary" onPress={()=>setNewRoutine(true)}>{lang==="es"?"Nueva rutina":"New routine"}</Button>}
           <Button variant="primary" onPress={() => createModal.open()}>
             <span className="flex items-center gap-1.5">
               <Plus size={16} />
@@ -108,6 +124,18 @@ export function HabitsClient({
           setEditingChain={setEditingChain} setPreviewChain={setPreviewChain} />
       )}
 
+      {restoreError && <p role="alert" className="text-danger">{t.errors.saveFail}</p>}
+      {[false,true].map(trash=>{
+        const rows=archived.filter(h=>h.trash===trash);
+        return rows.length>0 && <details key={String(trash)} className="rounded-2xl border border-border bg-surface p-4">
+          <summary className="cursor-pointer font-semibold">{trash?(es?"Papelera":"Trash"):(es?"Archivados":"Archived")} ({rows.length})</summary>
+          {rows.map(h=><div key={h.id} className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="mr-auto break-words">{h.name}</span>
+            {!trash && <Button size="sm" variant="ghost" onPress={()=>void changeArchive(h.id,true)}>{es?"Mover a papelera":"Move to trash"}</Button>}
+            <Button size="sm" variant="secondary" onPress={()=>void changeArchive(h.id,false)}>{es?"Restaurar":"Restore"}</Button>
+          </div>)}
+        </details>;
+      })}
       {/* Read-only Chain Pipeline Modal */}
       {previewChain && (
         <ChainPipelineModal
@@ -121,7 +149,9 @@ export function HabitsClient({
       )}
 
       {/* Chain Edit Modal */}
-      {editingChain && (
+      {routines && (editingChain || newRoutine) && <RoutineEditor chain={editingChain} chains={filters.chains} habits={habits}
+        close={()=>{setEditingChain(null);setNewRoutine(false);}} />}
+      {!routines && editingChain && (
         <ChainEditModal
           isOpen={!!editingChain}
           onClose={() => setEditingChain(null)}

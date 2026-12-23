@@ -92,3 +92,8 @@ it("2.2 · rechaza días, horas, identificadores y contadores ambiguos", async (
   expect(db.from).not.toHaveBeenCalled();
   expect(await updateChainMetadata(a, "Rutina", "09:15")).toEqual({ ok: true });
 });
+
+it("R19 · editar sin categoría conserva el valor vacío", async ()=>{
+  expect(await updateHabit(a,form({category_id:""}))).toEqual({ok:true});
+  expect(db.update).toHaveBeenCalledWith(expect.objectContaining({category_id:null}));
+});

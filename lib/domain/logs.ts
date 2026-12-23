@@ -30,6 +30,7 @@ export type LogValue = z.infer<typeof valueSchema>;
 
 export const commandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("mark"), status: z.enum(["done", "missed"]) }).strict(),
+  z.object({ kind: z.literal("set"), value: quantity, counterId: counterKey.optional() }).strict(),
   z.object({ kind: z.literal("increment"), delta: z.union([z.literal(1), z.literal(-1)]), counterId: counterKey.optional() }).strict(),
   z.object({ kind: z.literal("clear") }).strict(),
   z.object({ kind: z.literal("undo"), previous: valueSchema.nullable() }).strict(),
@@ -84,14 +85,16 @@ export function applyCommand(h: Habit, prev: LogValue | null, cmd: LogCommand): 
     return { status: cmd.status, partial: false, count: prev?.count ?? null, counts: prev?.counts ?? {} };
   }
   if (h.tracking_mode !== "count") throw new Error("Not a counter");
+  const amount = (previous: number) => quantity.parse(cmd.kind === "set" ? cmd.value
+    : Math.max(0, previous + cmd.delta * (h.increment_by ?? 1)));
   const counters = h.counters ?? [];
   if (counters.length) {
     const id = cmd.counterId ?? (counters.length === 1 ? counters[0].id : undefined);
     if (!id || !counterKey.safeParse(id).success || !counters.some(c => c.id === id)) throw new Error("Unknown counter");
     const counts = { ...prev?.counts };
-    counts[id] = quantity.parse(Math.max(0, (counts[id] ?? 0) + cmd.delta));
+    counts[id] = amount(counts[id] ?? 0);
     return counted(h, null, counts);
   }
   if (cmd.counterId || h.target_count == null) throw new Error("Invalid counter");
-  return counted(h, quantity.parse(Math.max(0, (prev?.count ?? 0) + cmd.delta)), {});
+  return counted(h, amount(prev?.count ?? 0), {});
 }

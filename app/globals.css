@@ -241,6 +241,11 @@ body {
   }
 }
 
+:where(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
 /* Respeta ahorro de datos / batería: sin blur ni animaciones pesadas */
 @media (prefers-reduced-motion: reduce) {
   .glass-dropdown {

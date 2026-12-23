@@ -49,7 +49,8 @@ export function TodayHome({
   onUndo: () => void;
 }) {
   const chainHabitIds = new Set(chains.flatMap((chain) => chain.habits.map((habit) => habit.id)));
-  const singles = habits.filter((habit) => !chainHabitIds.has(habit.id));
+  const [hideDone, setHideDone] = useState(false);
+  const singles = habits.filter((habit) => !chainHabitIds.has(habit.id) && (!hideDone || !isHabitDone(habit)));
   const dragRef = useRef<{ chainId: string; pointerId: number; startX: number; startY: number; active: boolean } | null>(null);
   const [draggingChainId, setDraggingChainId] = useState<string | null>(null);
   const [dropChainId, setDropChainId] = useState<string | null>(null);
@@ -102,7 +103,7 @@ export function TodayHome({
     const target = chains[index + (event.key === "ArrowUp" ? -1 : 1)];
     if (target) onMoveChain(chainId, target.id);
   };
-  const isHabitDone = (h: Habit) => habitDay(h, selectedDate, today, getLog(h.id)) === "done";
+  function isHabitDone(h: Habit) { return habitDay(h, selectedDate, today, getLog(h.id)) === "done"; }
   const dateLabel = new Intl.DateTimeFormat(lang === "es" ? "es-ES" : "en-US", {
     weekday: "long", day: "numeric", month: "long",
   }).format(new Date(`${selectedDate}T12:00:00`));
@@ -119,9 +120,15 @@ export function TodayHome({
         <ProgressBar value={habits.length ? completedCount / habits.length * 100 : 0} className="mt-3">
           <ProgressBar.Track><ProgressBar.Fill /></ProgressBar.Track>
         </ProgressBar>
+        <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+          <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={hideDone} onChange={e => setHideDone(e.target.checked)} className="size-4 accent-emerald-600" />
+            {lang === "es" ? "Ocultar completados" : "Hide completed"}</label>
+          <a href="/habitos?nuevo=1" className="font-semibold text-accent">+ {t.habit.new}</a>
+        </div>
+        {habits.length > 0 && completedCount === habits.length && <p role="status" className="mt-3 rounded-xl bg-success/10 p-4 font-semibold">{lang === "es" ? "¡Día completo!" : "Day complete!"} · {completedCount}/{habits.length}</p>}
       </header>
 
-      {chains.length > 0 && <div className="flex flex-col gap-2" aria-label={t.today.chainsTitle}>{chains.map((chain) => {
+      {chains.length > 0 && <div className="flex flex-col gap-2" aria-label={t.today.chainsTitle}>{chains.filter(c => !hideDone || c.next).map((chain) => {
         const expanded = expandedChainId === chain.id;
         const isFeatured = chain.id === featuredChain?.id;
         return <section key={chain.id} data-chain-id={chain.id} className={`rounded-2xl transition-[opacity,transform,outline-color,background-color] duration-150 ${expanded || isFeatured ? "bg-surface" : "bg-surface/50"} ${expanded ? "p-5 sm:p-6" : "px-4 py-3"} ${draggingChainId === chain.id ? "scale-[0.99] opacity-55" : ""} ${dropChainId === chain.id && draggingChainId !== chain.id ? "outline outline-2 outline-offset-2 outline-primary" : ""}`}>
@@ -135,9 +142,10 @@ export function TodayHome({
           {expanded && <div id={`chain-content-${chain.id}`} className="mt-4">
             <ol className="divide-y divide-border">{chain.habits.map((habit, index) => {
               const done = isHabitDone(habit);
+              if (hideDone && done) return null;
               return <li key={habit.id} className="flex items-center gap-3 py-2.5 text-sm">
                 {done ? <button type="button" aria-label={`${t.reports.clear} ${habit.name}`} onClick={() => onUnmark(habit.id)} disabled={isSaving(habit.id)} className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-success text-white transition-colors hover:bg-danger disabled:cursor-not-allowed disabled:opacity-50"><Check size={14} /></button> : <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border text-muted">{index + 1}</span>}
-                <span className={done ? "text-muted line-through" : "font-medium"}>{habit.name}</span>
+                <button type="button" className={done ? "text-muted line-through" : "font-medium"} onClick={() => onOpenChain(habit.id, chain.id)}>{habit.name}</button>
               </li>;
             })}</ol>
             <div className="mt-4 flex items-center justify-between gap-3">
@@ -165,7 +173,7 @@ export function TodayHome({
                   ).join(" · ") : <>{value ?? "–"} / {first?.target_count ?? habit.target_count} {first?.unit ?? habit.unit ?? ""}</>}
                   {log?.partial && selectedDate === today && <> · {t.reports.progress}</>}</span>}</span>
             </button>
-            {habit.tracking_mode === "count" ? <Button size="sm" variant="secondary" onPress={() => hasMany ? onOpenChain(habit.id) : onBump(habit)} isDisabled={saving}>{hasMany ? t.today.open : "+1"}</Button> : <Button size="sm" variant={done ? "secondary" : "primary"} onPress={() => onMarkDone(habit)} isDisabled={saving}>{done ? t.today.done : t.habit.completeGoal}</Button>}
+            {habit.tracking_mode === "count" ? <Button size="sm" variant="secondary" onPress={() => hasMany ? onOpenChain(habit.id) : onBump(habit)} isDisabled={saving}>{hasMany ? t.today.open : "+" + (habit.increment_by ?? 1)}</Button> : <Button size="sm" variant={done ? "secondary" : "primary"} onPress={() => onMarkDone(habit)} isDisabled={saving}>{done ? t.today.done : t.habit.completeGoal}</Button>}
             {log && <Button size="sm" variant="ghost" aria-label={t.reports.clear} onPress={() => onUnmark(habit.id)} isDisabled={saving}><Undo2 size={15} /></Button>}
           </div>;
         })}</div>

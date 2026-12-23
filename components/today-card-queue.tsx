@@ -128,6 +128,7 @@ function SwipeCard({
   // Keyboard navigation
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (e.target instanceof HTMLInputElement) return;
       if (isDismissing || isSkipping || e.repeat) return;
       if (e.key === "ArrowRight") {
         dismissCard("right");

@@ -32,6 +32,7 @@ Use Node.js 22.18.0 (`.nvmrc`) and npm. Install the locked dependency tree with 
    NEXT_PUBLIC_SITE_URL=http://localhost:3000
    ```
 2. For a new database, run `supabase/schema.sql` in Supabase → SQL Editor (profiles, habit_categories, habits, habit_logs, RLS, anti-cycle trigger, seed categories, `delete_my_account()`).
+   Apply the SQL files in `supabase/migrations` in timestamp order for a new installation. For an existing project follow the [migration and rollout checklist](docs/RESULTADOS_FASE_3.md). Enable `HABITS_PHASE3=1` on the server after installation and activate accounts individually. The [routine editor](docs/RESULTADOS_FASE_4.md) requires the phase 4 migration.
 3. Enable email and optionally Google in Supabase Auth. Set the site URL, then allow the exact `/auth/callback` URL on each origin, including `http://localhost:3000/auth/callback` for development. Keep the default confirmation and recovery links that honor the redirect URL. Open each email link in the same browser that requested it so the PKCE verifier is available. Use only the public client key in `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 4. Install and run:
    ```bash
@@ -54,12 +55,12 @@ Use Node.js 22.18.0 (`.nvmrc`) and npm. Install the locked dependency tree with 
 
 ## Day rules
 
-- A day closes at local midnight. The server uses the device time zone from the `user-tz` cookie and a location header as a fallback. Each entry keeps its local calendar date.
+- A day closes at local midnight. Activated accounts use the configured profile time zone. Other accounts use the device time zone from the `user-tz` cookie and a location header as a fallback. Each entry keeps its local calendar date.
 - Active weekdays use ISO numbering (Monday 1 to Sunday 7). Future dates, rest days and days before a habit starts are read-only.
 - Missing past entries count as missed. Today's pending or partial work is excluded from compliance until resolved. Manual decisions do not replace measured quantities. Averages include recorded partial amounts.
-- Skipping a card leaves its entry unchanged. A chain needs every scheduled step on that day. Its start is estimated from the newest member until independent chains are available.
+- Skipping a card leaves its entry unchanged. A chain needs every scheduled step on that day. Imported chains use an estimated start. New routines use dated memberships.
 - Two consecutive successes earn one protection. A protected failure preserves the streak and still affects compliance. Rest days do not extend or break a streak.
-- Streaks and records cover the latest 180 local dates. Older calendar months are fetched separately and must load completely before editing.
+- Streaks and records cover the full history. Older calendar months are fetched separately and must load completely before editing.
 
 ### Storage compatibility
 

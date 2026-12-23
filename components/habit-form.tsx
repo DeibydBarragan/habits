@@ -39,6 +39,8 @@ export function HabitForm({
   const { lang, t } = useLang();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
+  const [copy,setCopy] = useState(false);
+  const [title,setTitle] = useState(initial?.name ?? "");
   const [type, setType] = useState<"build" | "avoid">(initial?.type ?? "build");
   const minimum = allowZero && type === "avoid" ? 0 : 1;
   const [tracking, setTracking] = useState<"check" | "count">(initial?.tracking_mode ?? "check");
@@ -131,7 +133,7 @@ export function HabitForm({
   function handle(fd: FormData) {
     fd.set("type", type);
     fd.set("category_id", catId);
-    fd.set("next_habit_id", nextHabitId || "");
+    fd.set("next_habit_id", copy ? "" : nextHabitId || "");
     fd.set("tracking_mode", tracking);
     fd.set("color", shownColor);
     fd.set("days_active", days.join(","));
@@ -153,7 +155,7 @@ export function HabitForm({
 
     startTransition(async () => {
       setError(undefined);
-      const res = await attempt(initial ? updateHabit(initial.id, fd) : createHabit(fd));
+      const res = await attempt(initial && !copy ? updateHabit(initial.id, fd) : createHabit(fd));
       if (res.error) {
         setError(t.errors[res.error]);
       } else {
@@ -164,7 +166,7 @@ export function HabitForm({
 
   return (
     <form onSubmit={e => { e.preventDefault(); handle(new FormData(e.currentTarget)); }} className="flex flex-col gap-4">
-      <TextField fullWidth isRequired name="name" defaultValue={initial?.name ?? ""}>
+      <TextField fullWidth isRequired name="name" value={title} onChange={setTitle}>
         <Label className="text-xs font-semibold">{t.habit.name}</Label>
         <Input
           placeholder={type === "build" ? t.habit.namePhBuild : t.habit.namePhAvoid}
@@ -202,14 +204,15 @@ export function HabitForm({
       <div className="flex flex-col gap-1.5">
         <SearchableSelect
           label={t.habit.category}
-          placeholder={t.habit.choose}
+          placeholder={lang === "es" ? "Sin categoría" : "Uncategorized"}
           searchPlaceholder={t.habit.choose}
           options={categoryOptions}
           value={catId}
           onChange={(val) => {
-            if (val) setCatId(val);
+            setCatId(val ?? "");
           }}
-          allowClear={false}
+          allowClear
+          emptyLabel={lang === "es" ? "Sin categoría" : "Uncategorized"}
         />
         <input type="hidden" name="category_id" value={catId} />
       </div>
@@ -389,8 +392,17 @@ export function HabitForm({
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <SearchableSelect
+      <details className="rounded-xl border border-border p-3">
+        <summary className="cursor-pointer text-sm font-medium">{lang==="es"?"Opciones avanzadas":"Advanced options"}</summary>
+        {allowZero && (!initial || copy) && <label className="mt-3 block text-sm">{lang==="es"?"Fecha inicial (por defecto hoy)":"Start date (defaults to today)"}
+          <input type="date" name="initial_day" min="1900-01-01" className="ml-2 rounded-lg border border-border p-2" />
+        </label>}
+        {allowZero && tracking==="count" && <label className="mt-3 block text-sm">{lang==="es"?"Incremento":"Increment"}
+          <input type="number" name="increment_by" min={1} max={1000000} defaultValue={initial?.increment_by ?? 1} className="ml-2 w-24 rounded-lg border border-border p-2" />
+        </label>}
+        {initial && <label className="my-3 flex gap-2 text-sm"><input type="checkbox" checked={copy} onChange={e=>setCopy(e.target.checked)}/>
+          {lang==="es"?"Guardar como hábito nuevo":"Save as a new habit"}</label>}
+        {!allowZero && <SearchableSelect
           label={t.habit.next}
           placeholder={t.habit.none}
           emptyLabel={t.habit.none}
@@ -399,9 +411,10 @@ export function HabitForm({
           value={nextHabitId}
           onChange={(val) => setNextHabitId(val)}
           allowClear={true}
-        />
+        />}
         <input type="hidden" name="next_habit_id" value={nextHabitId || ""} />
-      </div>
+      </details>
+      {title && <p className="flex items-center gap-2 break-all text-sm"><span className="size-3 shrink-0 rounded-full" style={{backgroundColor:shownColor}}/>{title} · {days.map(d=>dayLabels[d-1]).join(" ")}</p>}
 
       {error && <p aria-live="polite" className="text-xs text-danger">{error}</p>}
 
@@ -414,7 +427,7 @@ export function HabitForm({
         >
           {pending ? (
             <span className="flex items-center gap-2"><Spinner size="sm" color="current" />{t.habit.saving}</span>
-          ) : initial ? t.habit.update : t.habit.create}
+          ) : initial && !copy ? t.habit.update : t.habit.create}
         </Button>
       </div>
     </form>

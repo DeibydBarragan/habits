@@ -5,7 +5,7 @@ import { useLang } from "./language";
 import { Stagger, StaggerItem } from "./animated";
 import { StreakBadge } from "./streak-badge";
 import { DeleteModal } from "./delete-modal";
-import { deleteHabit } from "@/actions/habits";
+import { archiveHabit } from "@/actions/habits";
 import { computeChainStats } from "@/lib/chains";
 import type { Habit, HabitCategory, HabitChain } from "@/lib/types";
 import type { Streak } from "@/lib/streak";
@@ -19,7 +19,8 @@ export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
   streaks: Record<string, Streak>;
   openEdit: (habit: Habit) => void;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const archive = lang==="es" ? "Archivar hábito" : "Archive habit";
   const { filteredHabits, visibleHabits, activeTab, showMore } = filters;
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-3 w-full">
@@ -72,10 +73,11 @@ export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
                           <Pencil size={15} />
                         </Button>
                         <DeleteModal
-                          title={t.del.titleHabit}
-                          message={h.name}
-                          ariaLabel={t.del.titleHabit}
-                          onConfirm={() => deleteHabit(h.id)}
+                          title={archive}
+                          message={h.name + (lang==="es" ? " · Se conserva el historial." : " · Your history is kept.")}
+                          ariaLabel={archive + " " + h.name}
+                          confirmLabel={archive}
+                          onConfirm={() => archiveHabit(h.id,true)}
                         />
                       </div>
                     </div>
@@ -156,7 +158,6 @@ export function ChainCards({ filters, categories, logsByHabit, today, setEditing
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        isDisabled={chain.routine?.source_head === null}
                         aria-label={t.views.editChain}
                         className="h-8 w-8 text-muted hover:text-foreground rounded-lg"
                         onPress={() => setEditingChain(chain)}

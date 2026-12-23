@@ -89,7 +89,7 @@ test("R11 · lectura fallida y cuenta vacía", async ({ page, request }) => {
   await expect(page.getByText("Nada para hoy")).toBeVisible();
 });
 
-test("R11 · edición y borrado fallidos conservan el hábito", async ({ page, request }) => {
+test("R11 · edición y archivo fallidos conservan el hábito", async ({ page, request }) => {
   await scenario(request, { failWrite: true, populated: true });
   await enter(page);
   await expect(page).toHaveURL(/\/hoy$/);
@@ -100,9 +100,9 @@ test("R11 · edición y borrado fallidos conservan el hábito", async ({ page, r
   await expect(page.getByText("No se pudo guardar.")).toBeVisible();
   await expect(page.locator('input[name="name"]')).toHaveValue("Lectura");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Eliminar hábito" }).click();
-  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
-  await expect(page.getByText(/No se pudo eliminar/)).toBeVisible();
+  await page.getByRole("button", { name: "Archivar hábito Leer" }).click();
+  await page.getByRole("button", { name: "Archivar hábito", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("No se pudo guardar.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Leer", { exact: true })).toBeVisible();
 });
@@ -113,8 +113,8 @@ test("R11 · una actualización fallida conserva la vista de la cuenta", async (
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/habitos");
   await scenario(request, { populated: true, failRead: true });
-  await page.getByRole("button", { name: "Eliminar hábito" }).click();
-  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await page.getByRole("button", { name: "Archivar hábito Leer" }).click();
+  await page.getByRole("button", { name: "Archivar hábito", exact: true }).click();
   await expect(page.getByText(/No se pudieron cargar/)).toBeVisible();
   await expect(page.getByText("Leer", { exact: true }).first()).toBeVisible();
   await scenario(request);
@@ -155,4 +155,35 @@ test("R12 · la cuenta activada usa la versión vigente y deshace por revisión"
   await expect(add).toBeEnabled();
   await page.reload();
   await expect(page.getByText("– / 5", { exact: false })).toBeVisible();
+});
+
+test("R17 · reordena con teclado y retoma en una segunda sesión móvil", async ({ page, browser, request }) => {
+  await scenario(request, {versioned:true});
+  await enter(page);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/habitos");
+  await page.getByRole("button",{name:"Nueva rutina"}).click();
+  const dialog=page.getByRole("dialog");
+  await dialog.getByLabel("Nombre de la rutina").fill("Antes de salir");
+  for (const name of ["Leer","Caminar"]) {
+    await dialog.getByRole("textbox").last().fill(name);
+    await dialog.getByRole("button",{name:"Añadir",exact:true}).click();
+  }
+  await dialog.getByRole("button",{name:"Subir Caminar"}).press("Enter");
+  await expect(dialog.getByText("Caminar → Leer")).toBeVisible();
+  await dialog.getByRole("button",{name:"Guardar rutina"}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto("/hoy");
+  await page.getByRole("button",{name:"Empezar cadena"}).click();
+  await expect(dialog.getByText("Caminar",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Hecho",exact:true}).click();
+  await expect(dialog.getByText("Leer",{exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  const mobile=await browser.newPage({viewport:{width:360,height:780},timezoneId:"America/Bogota",baseURL:isolated.NEXT_PUBLIC_SITE_URL});
+  try {
+    await enter(mobile);
+    await mobile.getByRole("button",{name:"Continuar cadena"}).click();
+    await expect(mobile.getByRole("dialog").getByText("Leer",{exact:true})).toBeVisible();
+    expect(await mobile.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  } finally {await mobile.close();}
 });

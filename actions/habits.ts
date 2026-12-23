@@ -1,5 +1,6 @@
 "use server";
 
+import { isISODate } from "@/lib/types";
 import { session, refreshHabits } from "@/lib/mutations";
 import { chainSchema, idSchema, parseHabit } from "@/lib/domain/validation";
 import type { ActionResult } from "@/lib/result";
@@ -13,7 +14,12 @@ async function saveHabit(form: FormData, id?: string): Promise<ActionResult> {
   }
   const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const values = parsed.data;
+  const start = String(form.get("initial_day") ?? "");
+  const step = Number(form.get("increment_by") ?? 1);
+  if ((start && (!isISODate(start) || start < "1900-01-01")) ||
+      !Number.isInteger(step) || step < 1 || step > 1000000) return { error:"saveFail" };
+  const values = { ...parsed.data, ...(!id && start ? {initial_day:start} : {}),
+    ...(form.has("increment_by") ? {increment_by:step} : {}) };
   if (values.target_count === 0 || values.counters.some(c => c.target_count === 0)) {
     if (process.env.HABITS_PHASE3 !== "1" || (await db.rpc("journal_enabled")).data !== true) return { error: "needTarget" };
   }
@@ -54,8 +60,8 @@ export async function deleteHabit(id: string): Promise<ActionResult> {
   if (!idSchema.safeParse(id).success) return { error: "removeFail" };
   const { db, user } = await session();
   if (!user) return { error: "auth" };
-  // The foreign key clears incoming links in the same transaction.
-  const { data, error } = await db.from("habits").delete()
+  // Keep entries and references reversible until export is available.
+  const { data, error } = await db.from("habits").update({ archived:true, trashed_at:new Date().toISOString() })
     .eq("id", id).eq("user_id", user.id).select("id").single();
   if (error || !data) return { error: "removeFail" };
   return refreshHabits();
@@ -65,17 +71,9 @@ export async function archiveHabit(id: string, archived: boolean): Promise<Actio
   if (!idSchema.safeParse(id).success || typeof archived !== "boolean") return { error: "saveFail" };
   const { db, user } = await session();
   if (!user) return { error: "auth" };
-  const { data, error } = await db.from("habits").update({ archived })
+  const { data, error } = await db.from("habits").update(archived ? { archived } : { archived, trashed_at:null })
     .eq("id", id).eq("user_id", user.id).select("id").single();
   if (error || !data) return { error: "saveFail" };
-  if (archived) {
-    const unlink = await db.from("habits").update({ next_habit_id: null })
-      .eq("next_habit_id", id).eq("user_id", user.id);
-    if (unlink.error) {
-      refreshHabits();
-      return { error: "saveFail" };
-    }
-  }
   return refreshHabits();
 }
 

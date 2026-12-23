@@ -30,6 +30,7 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
               <p className="text-4xl" aria-hidden>○</p>
               <p className="mt-2 font-medium">{t.today.emptyTitle}</p>
               <p className="mt-1 text-sm text-muted">{t.today.emptySub}</p>
+              <a className="mt-4 inline-block font-semibold text-accent" href="/habitos?nuevo=1">+ {t.habit.new}</a>
             </div>
           ) : (
             <TodayRunner

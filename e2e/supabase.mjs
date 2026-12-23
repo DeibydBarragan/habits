@@ -13,6 +13,8 @@ let passwordChanged = false;
 let failLogout = false;
 let populated = false;
 let versioned = false;
+let routine;
+let created = [];
 let entry = null;
 let operation = null;
 let denyGoogle = false;
@@ -41,6 +43,8 @@ createServer(async (req, res) => {
     failLogout = !!body.failLogout;
     populated = !!body.populated;
     versioned = !!body.versioned;
+    routine = null;
+    created = [];
     entry = operation = null;
     denyGoogle = !!body.denyGoogle;
     renewSession = !!body.renewSession;
@@ -81,6 +85,27 @@ createServer(async (req, res) => {
     if (req.headers.authorization !== "Bearer local-token") return send({}, 401);
     if (pathname.endsWith("/rpc/journal_enabled")) return send(versioned);
     if (pathname.endsWith("/rpc/journal_summary")) return send({});
+    if (pathname.endsWith("/rpc/save_routine")) {
+      const cid = crypto.randomUUID();
+      created = body.p_steps.map(step=>({...habit,id:crypto.randomUUID(),name:step.name}));
+      routine = { id:cid, name:body.p_name, source_head:null, chain_time:body.p_time,
+        valid_from:"2025-01-01",valid_until:null,estimated:false };
+      return send(cid);
+    }
+    if (routine && pathname.endsWith("/habits")) {
+      res.setHeader("Content-Range","0-1/2");
+      return send(created);
+    }
+    if (routine && pathname.endsWith("/rpc/journal_model")) return send({
+      zone:"America/Bogota",chains:[routine],pauses:[],resets:[],
+      steps:created.map((h,i)=>({chain_id:routine.id,habit_id:h.id,position:i+1,valid_from:routine.valid_from,valid_until:null})),
+      versions:created.map(h=>({...h,habit_id:h.id,valid_from:routine.valid_from,estimated:false})),
+    });
+    if (routine && pathname.endsWith("/rpc/apply_log_command")) {
+      entry={id:crypto.randomUUID(), user_id:id,habit_id:body.p_habit,revision:crypto.randomUUID(),date:body.p_day,
+        count:null,counts:{},status:"done"};
+      return send({row:entry,previous:null});
+    }
     if (pathname.endsWith("/rpc/journal_model")) return send(versioned ? {
       zone: "America/Bogota", steps: [], chains: [], pauses: [], resets: [],
       versions: [{ ...habit, habit_id: habit.id, valid_from: "2025-01-01", estimated: true,

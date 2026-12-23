@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMotionValue } from "framer-motion";
-import { Modal, toast, useOverlayState } from "@heroui/react";
+import { Button, Modal, toast, useOverlayState } from "@heroui/react";
 import { DateNavigator } from "./today-date-navigator";
 import { CardQueue } from "./today-card-queue";
 import { useJournal, useLocalDay } from "./use-journal";
@@ -11,6 +11,7 @@ import { habitDay, chainStart } from "@/lib/domain/daily";
 import { useLang } from "@/components/language";
 import { TodayHome } from "@/components/today-home";
 import { type Routine, habitAt, type Habit, type HabitCategory, type HabitLog, isHabitActiveOn, isISODate } from "@/lib/types";
+import { minuteOfDay, moveVisible } from "@/lib/routine-order";
 import { buildHabitChains } from "@/lib/chains";
 
 type Props = {
@@ -28,9 +29,9 @@ type Props = {
 const EMPTY_HABITS: Habit[] = [];
 const CHAIN_ORDER_KEY = "habits:chain-order";
 
-function getChainOrderSnapshot() {
+function getChainOrderSnapshot(key: string) {
   try {
-    return localStorage.getItem(CHAIN_ORDER_KEY) ?? "";
+    return localStorage.getItem(key) ?? "";
   } catch {
     return "";
   }
@@ -85,7 +86,8 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
   const byId = useMemo(() => new Map(activeHabits.map(h => [h.id, h])), [activeHabits]);
   const start = startId && byId.has(startId) ? startId : null;
   const state = useOverlayState({ defaultOpen: !!start });
-  const chainOrderSnapshot = useSyncExternalStore(subscribeToChainOrder, getChainOrderSnapshot, () => "");
+  const orderKey = CHAIN_ORDER_KEY + ':' + fullHabitsList[0]?.user_id;
+  const chainOrderSnapshot = useSyncExternalStore(subscribeToChainOrder, () => getChainOrderSnapshot(orderKey), () => "");
   const [currentId, setCurrentId] = useState<string | null>(start);
   const [currentChainId, setCurrentChainId] = useState<string>();
   const [completedChainId, setCompletedChainId] = useState<string | null>(null);
@@ -117,27 +119,26 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
         const bIndex = order.indexOf(b.id);
         if (aIndex !== bIndex) return (aIndex < 0 ? Number.MAX_SAFE_INTEGER : aIndex) - (bIndex < 0 ? Number.MAX_SAFE_INTEGER : bIndex);
       }
-      if (!!a.time !== !!b.time) return a.time ? -1 : 1;
-      return (a.time ?? "").localeCompare(b.time ?? "");
+      return minuteOfDay(a.time) - minuteOfDay(b.time);
     });
   }, [fullHabitsList, routines, byId, journal.confirmed, selectedDate, today, chainOrderSnapshot]);
 
-  const featuredChain = chainProgress[0];
+  const featuredChain = chainProgress.find(item => item.next) ?? chainProgress[0];
 
   const moveChain = useCallback((chainId: string, targetChainId: string) => {
     const ids = chainProgress.map((chain) => chain.id);
     const currentIndex = ids.indexOf(chainId);
     const targetIndex = ids.indexOf(targetChainId);
     if (currentIndex < 0 || targetIndex < 0 || targetIndex === currentIndex) return;
-    ids.splice(currentIndex, 1);
-    ids.splice(targetIndex, 0, chainId);
     try {
-      localStorage.setItem(CHAIN_ORDER_KEY, JSON.stringify(ids));
+      const saved = JSON.parse(chainOrderSnapshot || "[]");
+      const order = moveVisible(Array.isArray(saved) ? saved : [], ids, chainId, targetChainId);
+      localStorage.setItem(orderKey, JSON.stringify(order));
       window.dispatchEvent(new Event("habits-chain-order"));
     } catch {
       toast.danger(t.errors.saveFail);
     }
-  }, [chainProgress, t]);
+  }, [chainProgress, t, chainOrderSnapshot, orderKey]);
 
   const current = currentId ? byId.get(currentId) : undefined;
   const cat = current ? categories.find(c => c.id === current.category_id) : undefined;
@@ -224,6 +225,28 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
             >
               {() => current ? (
                 <div className="flex flex-col gap-4 items-center w-full relative !overflow-visible">
+                  <div className="flex w-full items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
+                    <span className="truncate">{selectedDate} {chain && <>· {chain.name} · {index+1}/{chain.habits.length}</>}</span>
+                    {journal.undo && <Button size="sm" isDisabled={saving} onPress={() => journal.undo?.()}>{t.today.undo}</Button>}
+                    <button type="button" aria-label={lang === "es" ? "Cerrar" : "Close"} className="size-10 shrink-0 text-xl" onClick={state.close}>×</button>
+                  </div>
+                  {current.versions && current.tracking_mode==="count" && <details key={current.id} className="w-full rounded-xl bg-surface p-3 text-sm">
+                    <summary className="cursor-pointer">{lang==="es"?"Editar cantidades":"Edit quantities"}</summary>
+                    {(current.counters?.length ? current.counters : [null]).map(c=>{
+                      const value = c ? currentOptLog?.counts?.[c.id] : currentOptLog?.count;
+                      return <form key={(c?.id ?? "single")+value} className="mt-2 flex items-center gap-2" onSubmit={e=>{
+                        e.preventDefault();
+                        const value=Number(new FormData(e.currentTarget).get("amount"));
+                        void journal.save(current,selectedDate,{kind:"set",value,counterId:c?.id});
+                      }}>
+                        <label className="min-w-0 flex-1">{c?.name ?? current.name}
+                          <input className="ml-2 w-20 rounded-lg border border-border p-2" type="number" required name="amount"
+                            min={0} max={2147483647} defaultValue={value ?? ""} />
+                        </label>
+                        <Button size="sm" isDisabled={saving} type="submit">{lang==="es"?"Guardar":"Save"}</Button>
+                      </form>;
+                    })}
+                  </details>}
                   {journal.conflict && <JournalNotice journal={journal} />}
                   <CardQueue bgDragX={bgDragX} nextHabit={nextHabit} nextNextHabit={nextNextHabit}
                     current={current}

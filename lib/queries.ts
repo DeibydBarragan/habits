@@ -106,5 +106,6 @@ export async function getHabitsData(supabase: Client, owner: string, fullHistory
     if (!byHabit.has(row.habit_id)) byHabit.set(row.habit_id, new Map());
     byHabit.get(row.habit_id)!.set(row.date, row);
   }
-  return { habits, routines, categories: categoriesResult.data, byHabit, today, timeZone };
+  const archived = habitsResult.data.filter(h=>h.archived).map(h=>({id:h.id,name:h.name,trash:!!h.trashed_at}));
+  return { habits, archived, routines, categories: categoriesResult.data, byHabit, today, timeZone };
 }

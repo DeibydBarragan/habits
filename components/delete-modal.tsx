@@ -10,11 +10,13 @@ import { GlassModal } from "@/components/glass-modal";
 /** Confirmación destructiva dedicada con glassmorphism estilo flashcard */
 export function DeleteModal({
   title,
+  confirmLabel,
   message,
   ariaLabel,
   onConfirm,
 }: {
   title: string;
+  confirmLabel?: string;
   message: string;
   ariaLabel: string;
   onConfirm: () => Promise<ActionResult>;
@@ -89,7 +91,7 @@ export function DeleteModal({
               onPress={handleConfirm}
               isDisabled={pending}
             >
-              {pending ? <Spinner size="sm" color="current" /> : t.del.confirm}
+              {pending ? <Spinner size="sm" color="current" /> : confirmLabel ?? t.del.confirm}
             </Button>
           </div>
         </div>

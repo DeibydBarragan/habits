@@ -6,7 +6,7 @@ import { ReadBoundary } from "@/components/read-boundary";
 import { AppShell } from "@/components/app-shell";
 import { HabitsClient } from "@/components/habits-client";
 
-export default async function HabitosPage() {
+export default async function HabitosPage({searchParams}: {searchParams: Promise<{nuevo?:string}>}) {
   const { lang } = await getDictionary();
   const { supabase, user, profile, profileFailed } = await getUserAndProfile();
   if (!user) redirect("/login");
@@ -18,7 +18,7 @@ export default async function HabitosPage() {
   return (
     <ReadBoundary key={user.id} lang={lang}>
       <AppShell lang={lang} name={profile?.name}>
-        <HabitsClient key={user.id} timeZone={timeZone} routines={agenda.routines} habits={habits} categories={categories} streaks={streaks} logsByHabit={byHabit} today={today} />
+        <HabitsClient archived={agenda.archived} create={(await searchParams).nuevo==="1"} key={user.id} timeZone={timeZone} routines={agenda.routines} habits={habits} categories={categories} streaks={streaks} logsByHabit={byHabit} today={today} />
       </AppShell>
     </ReadBoundary>
   );

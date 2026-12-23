@@ -77,6 +77,7 @@ export type Habit = {
   created_at: string;
   /** Calendar date in the user's time zone, supplied by the server. */
   starts_on?: string;
+  increment_by?: number;
   versions?: HabitVersion[];
   pauses?: { starts_on: string; ends_on: string }[];
   resets?: string[];

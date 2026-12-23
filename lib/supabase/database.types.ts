@@ -55,6 +55,9 @@ export type Database = {
           chain_name: string | null;
           chain_time: string | null;
           archived: boolean;
+          increment_by?: number;
+          initial_day?: string | null;
+          trashed_at?: string | null;
           created_at: string | null;
         };
         Insert: {
@@ -73,6 +76,9 @@ export type Database = {
           chain_name?: string | null;
           chain_time?: string | null;
           archived?: boolean;
+          increment_by?: number;
+          initial_day?: string | null;
+          trashed_at?: string | null;
           created_at?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["habits"]["Insert"]>;
@@ -133,6 +139,10 @@ export type Database = {
     Views: Record<never, never>;
     Functions: {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      save_routine: {
+        Args: { p_id: string | null; p_name: string; p_time: string | null; p_steps: Json; p_disable: boolean };
+        Returns: string;
+      };
       journal_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
       journal_summary: { Args: { p_before: string }; Returns: Json };
       journal_model: { Args: Record<PropertyKey, never>; Returns: Json };

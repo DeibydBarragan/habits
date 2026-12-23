@@ -35,7 +35,7 @@ export function TodayCounters({ current, localCount, localCounts, bump, disabled
                 isIconOnly
                 size="sm"
                 variant="secondary"
-                aria-label={`-1 ${c.name}`}
+                aria-label={`-${current.increment_by ?? 1} ${c.name}`}
                 className="h-7 w-7 rounded-xl active:scale-95 transition-transform"
                 isDisabled={disabled} onPress={() => bump(-1, c.id)}
               >
@@ -45,7 +45,7 @@ export function TodayCounters({ current, localCount, localCounts, bump, disabled
                 isIconOnly
                 size="sm"
                 variant="secondary"
-                aria-label={`+1 ${c.name}`}
+                aria-label={`+${current.increment_by ?? 1} ${c.name}`}
                 className="h-7 w-7 rounded-xl active:scale-95 transition-transform"
                 isDisabled={disabled} onPress={() => bump(1, c.id)}
               >
@@ -66,7 +66,7 @@ export function TodayCounters({ current, localCount, localCounts, bump, disabled
         isIconOnly
         size="sm"
         variant="secondary"
-        aria-label="-1"
+        aria-label={"-" + (current.increment_by ?? 1)}
         className="h-8 w-8 rounded-xl active:scale-95 transition-transform"
         isDisabled={disabled} onPress={() => bump(-1)}
       >
@@ -82,7 +82,7 @@ export function TodayCounters({ current, localCount, localCounts, bump, disabled
         isIconOnly
         size="sm"
         variant="secondary"
-        aria-label="+1"
+        aria-label={"+" + (current.increment_by ?? 1)}
         className="h-8 w-8 rounded-xl active:scale-95 transition-transform"
         isDisabled={disabled} onPress={() => bump(1)}
       >

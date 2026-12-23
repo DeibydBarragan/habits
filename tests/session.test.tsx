@@ -194,3 +194,13 @@ it("R12 · reintenta con la misma operación y evita deshacer una edición ajena
   expect(calls[2][3]).toMatchObject({ undoOf: calls[0][3]?.operationId, expected: b });
   expect(document.body.textContent).toContain("otra sesión");
 });
+
+it("R19 · dos rutinas comparten un único cumplimiento diario", async () => {
+  const h=habit(a);
+  const period={valid_from:"2026-01-01",valid_until:null};
+  const routines=["A","B"].map(id=>({...period,id,name:id,source_head:null,estimated:false,chain_time:null,
+    steps:[{...period,habit_id:a,position:1}]}));
+  await mount(<TodayRunner {...common} routines={routines} allHabits={[h]} logsByHabit={group([log(a)])} />);
+  expect(document.body.textContent).toContain("1 / 1");
+  expect(document.querySelectorAll("[data-chain-id]")).toHaveLength(2);
+});
