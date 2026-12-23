@@ -7,12 +7,14 @@
 
 /* Acento esmeralda sobre el tema default de HeroUI (identidad propia vs índigo de expenses) */
 :root {
-  --accent: #059669;
+  --accent: #047352;
+  --muted: #525865;
   --accent-foreground: #ffffff;
 }
 
 .dark {
   --accent: #34d399;
+  --muted: #b5bbc6;
   --accent-foreground: #052e22;
 }
 
@@ -264,5 +266,33 @@ body {
 @media (max-width: 767px) {
   .cv-auto {
     contain-intrinsic-size: auto 120px;
+  }
+}
+
+body:has(dialog.habits-dialog[open]) { overflow: hidden; }
+dialog.habits-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+dialog.habits-dialog::backdrop { background: transparent; }
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after, *::before {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -197,6 +197,8 @@ test("R17 · reordena con teclado y retoma en una segunda sesión móvil", async
     await expect(mobile.getByRole("dialog").getByText("Leer",{exact:true})).toBeVisible();
     await mobile.screenshot({path:"test-results/paso.png"});
     expect(await mobile.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await mobile.getByRole("dialog").getByRole("button",{name:"Hecho",exact:true}).press("Enter");
+    await expect(mobile.getByRole("dialog")).toHaveCount(0);
   } finally {await mobile.close();}
 });
 

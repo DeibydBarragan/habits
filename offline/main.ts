@@ -23,7 +23,10 @@ function action(parent: Element, label: string, fn: () => Promise<unknown>, prim
       await draw();
       void sync(true);
     } catch {
-      error.textContent = "No se pudo guardar el cambio. Vuelve a abrir Hoy.";
+      error.textContent =
+        document.documentElement.lang === "en"
+          ? "Could not save. Reopen Today."
+          : "No se pudo guardar el cambio. Vuelve a abrir Hoy.";
       b.disabled = false;
     }
   };
@@ -47,13 +50,17 @@ async function draw() {
   if (rev !== generation) return;
   const a = state.agenda;
   if (previousOwner !== owner) error.textContent = "";
-  const en = a?.lang === "en";
+  const en = (a?.lang ?? navigator.language.slice(0, 2)) === "en";
   document.documentElement.lang = en ? "en" : "es";
   document.querySelector("#home")!.textContent = en ? "Back to Today" : "Volver a Hoy";
   root.replaceChildren();
   if (!a || a.owner !== owner) {
     status.textContent = "";
-    node(root, "h1", "Abrí Hoy con conexión para sincronizar tu agenda.");
+    node(
+      root,
+      "h1",
+      en ? "Open Today online to sync your agenda." : "Abrí Hoy con conexión para sincronizar tu agenda.",
+    );
     return;
   }
   const q = state.queue,
@@ -194,7 +201,8 @@ async function sync(force = false) {
 const render = () =>
   draw().catch(() => {
     root.replaceChildren();
-    status.textContent = "Agenda no disponible";
+    status.textContent =
+      document.documentElement.lang === "en" ? "Agenda unavailable" : "Agenda no disponible";
   });
 window.addEventListener(channel, render);
 if (typeof BroadcastChannel !== "undefined") new BroadcastChannel(channel).onmessage = render;

@@ -1,4 +1,4 @@
-const STATIC_CACHE = "habits-static-v2";
+const STATIC_CACHE = "habits-static-v3";
 const shell = ["/offline.html", "/agenda.js"];
 self.addEventListener("install", (event) => {
   event.waitUntil(

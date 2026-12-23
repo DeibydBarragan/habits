@@ -10,7 +10,8 @@ export default async function InformesPage({ searchParams }: PageProps<'/informe
   const { lang, t } = await getDictionary();
   const { supabase, user, profile, profileFailed } = await getUserAndProfile();
   if (!user) redirect("/login");
-  const agenda = profileFailed ? null : await getHabitsData(supabase, user.id, "details").catch(() => null);
+  const query = await searchParams;
+  const agenda = profileFailed ? null : await getHabitsData(supabase, user.id, {report:query}).catch(() => null);
   if (!agenda) return <ReadBoundary key={user.id} lang={lang} />;
   const { habits, categories, byHabit, today, timeZone } = agenda;
   return (
@@ -20,7 +21,7 @@ export default async function InformesPage({ searchParams }: PageProps<'/informe
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.reports.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.reports.subtitle}</p>
         </FadeIn>
-        <ReportsClient query={await searchParams} habits={habits} categories={categories} key={user.id} timeZone={timeZone} routines={agenda.routines} logsByHabit={byHabit} today={today} />
+        <ReportsClient scoped query={query} habits={habits} categories={categories} key={user.id+JSON.stringify(query)} timeZone={timeZone} routines={agenda.routines} logsByHabit={byHabit} today={today} />
       </AppShell>
     </ReadBoundary>
   );

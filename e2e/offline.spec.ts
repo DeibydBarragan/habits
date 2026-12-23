@@ -83,7 +83,7 @@ test("R27 · dos pestañas comparten la cola y el cierre de sesión oculta la ag
   await expect(second.locator("article")).toHaveCount(0);
   await context.setOffline(true);
   await second.reload();
-  await expect(second.getByText(/Abrí Hoy/)).toBeVisible();
+  await expect(second.getByText(/Abrí Hoy|Open Today/)).toBeVisible();
 });
 
 test("Reenvía el mismo identificador al perder la respuesta y permite deshacer", async ({

@@ -51,7 +51,7 @@ export function DeleteModal({
         {confirmLabel ? <Archive size={16}/> : <X size={15} />}
       </Button>
 
-      <GlassModal
+      <GlassModal accessibleName={title}
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         maxWidth="sm"

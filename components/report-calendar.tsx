@@ -7,14 +7,7 @@ import type { useJournal } from "./use-journal";
 import { habitAt, canEditDay, type Habit, type HabitChain } from "@/lib/types";
 import { habitDay, chainDay } from "@/lib/domain/daily";
 
-function dayColors(backgroundColor: string) {
-  if (!/^#[0-9a-f]{6}$/i.test(backgroundColor)) return undefined;
-  const [r,g,b] = [1,3,5].map(i=>{
-    const channel = parseInt(backgroundColor.slice(i,i+2),16)/255;
-    return channel <= .04045 ? channel/12.92 : ((channel+.055)/1.055)**2.4;
-  });
-  return {backgroundColor, color: .2126*r+.7152*g+.0722*b > .179 ? "#000" : "#fff"};
-}
+import { dayColors } from "@/lib/contrast";
 
 function monthGrid(year: number, month: number) {
   const first = new Date(year, month - 1, 1);

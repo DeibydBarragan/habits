@@ -335,11 +335,11 @@ export function HabitForm({
           ) : (
             <div className="flex flex-col gap-2.5">
               <div className="flex flex-col gap-2">
-                {counters.map((c) => (
+                {counters.map((c,index) => (
                   <div key={c.id} className="flex items-center gap-2 glass-input p-2 rounded-xl shadow-xs">
                     <input
                       type="text"
-                      placeholder={t.habit.counterNamePh}
+                      aria-label={t.habit.counterNamePh+" "+(index+1)} placeholder={t.habit.counterNamePh}
                       value={c.name}
                       onChange={(e) => handleUpdateCounter(c.id, { name: e.target.value })}
                       className="flex-1 min-w-0 text-xs h-8 rounded-lg bg-white/20 dark:bg-white/[0.06] border border-white/10 px-2.5 outline-none focus:border-accent text-foreground"
@@ -348,14 +348,14 @@ export function HabitForm({
                     <input
                       type="number"
                       min={minimum}
-                      placeholder={t.habit.counterTarget}
+                      aria-label={t.habit.counterTarget+" "+(index+1)} placeholder={t.habit.counterTarget}
                       value={c.target_count ?? ""}
                       onChange={(e) => handleUpdateCounter(c.id, { target_count: Math.max(minimum, Number(e.target.value)) })}
                       className="w-16 shrink-0 text-xs h-8 rounded-lg bg-white/20 dark:bg-white/[0.06] border border-white/10 px-2 text-center outline-none focus:border-accent text-foreground tabular-nums"
                     />
                     <input
                       type="text"
-                      placeholder={t.habit.counterUnit}
+                      aria-label={t.habit.counterUnit+" "+(index+1)} placeholder={t.habit.counterUnit}
                       value={c.unit ?? ""}
                       onChange={(e) => handleUpdateCounter(c.id, { unit: e.target.value || null })}
                       className="w-20 shrink-0 text-xs h-8 rounded-lg bg-white/20 dark:bg-white/[0.06] border border-white/10 px-2 outline-none focus:border-accent text-foreground"
@@ -366,7 +366,7 @@ export function HabitForm({
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t.habit.removeCounter}
+                        aria-label={t.habit.removeCounter+" "+(index+1)}
                         className="h-8 w-8 text-danger/70 hover:text-danger hover:bg-danger/10 shrink-0 rounded-lg"
                         onPress={() => handleRemoveCounter(c.id)}
                       >

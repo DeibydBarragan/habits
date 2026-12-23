@@ -1,3 +1,4 @@
+import { getLang } from "@/lib/i18n/server";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "@fontsource-variable/inter";
@@ -44,9 +45,9 @@ const clientInitScript = `(function(){
   }catch(e){}
 })();`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang={await getLang()} suppressHydrationWarning>
       <head>
         <Script strategy="beforeInteractive" id="client-init" dangerouslySetInnerHTML={{ __html: clientInitScript }} />
       </head>

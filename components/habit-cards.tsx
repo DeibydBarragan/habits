@@ -8,10 +8,10 @@ import { Stagger, StaggerItem } from "./animated";
 import { StreakBadge } from "./streak-badge";
 import { DeleteModal } from "./delete-modal";
 import { archiveHabit } from "@/actions/habits";
-import { computeChainStats } from "@/lib/chains";
+import type { ChainStats } from "@/lib/chains";
 import type { Habit, HabitCategory, HabitChain } from "@/lib/types";
 import type { Streak } from "@/lib/streak";
-import type { Logs } from "@/lib/domain/daily";
+
 import type { useHabitFilters } from "./habit-filters";
 import { formatChainTime } from "./format-chain-time";
 
@@ -110,8 +110,8 @@ export function HabitCards({ today,zone,filters, categories, streaks, openEdit }
   );
 }
 
-export function ChainCards({ filters, categories, logsByHabit, today, setEditingChain, setPreviewChain }: Cards & {
-  logsByHabit: Logs;
+export function ChainCards({ filters, categories, chainStats, today, setEditingChain, setPreviewChain }: Cards & {
+  chainStats: Record<string,ChainStats>;
   today: string;
   setEditingChain: (chain: HabitChain) => void;
   setPreviewChain: (chain: HabitChain) => void;
@@ -128,7 +128,7 @@ export function ChainCards({ filters, categories, logsByHabit, today, setEditing
         <>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredChains.slice(0, visibleChains).map((chain) => {
-            const stats = computeChainStats(chain, logsByHabit, today);
+            const stats = chainStats[chain.id];
 
             return (
               <Card

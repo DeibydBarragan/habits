@@ -2,6 +2,7 @@
 
 import { Button } from "@heroui/react";
 import { ArrowRight, Clock, Workflow } from "lucide-react";
+import {dayColors} from "@/lib/contrast";
 import { useLang } from "@/components/language";
 import { GlassModal } from "@/components/glass-modal";
 import { CategoryIcon } from "@/components/category-icon";
@@ -100,9 +101,9 @@ export function ChainPipelineModal({
 
                       <span
                         className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
-                        style={{ backgroundColor: h.color + "15", color: h.color }}
+                        style={dayColors(h.color)}
                       >
-                        Paso {index + 1}
+                        {lang==="es"?"Paso":"Step"} {index + 1}
                       </span>
                     </div>
 

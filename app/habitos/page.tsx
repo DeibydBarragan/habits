@@ -1,3 +1,4 @@
+import { buildHabitChains, computeChainStats } from "@/lib/chains";
 import { habitStreak } from "@/lib/streak";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
@@ -14,11 +15,12 @@ export default async function HabitosPage({searchParams}: {searchParams: Promise
   if (!agenda) return <ReadBoundary key={user.id} lang={lang} />;
   const { habits, categories, byHabit, today, timeZone } = agenda;
 
+  const stats = Object.fromEntries(buildHabitChains(habits,agenda.routines,today).map(chain=>[chain.id,computeChainStats(chain,byHabit,today)]));
   const streaks = Object.fromEntries(habits.map(h => [h.id, habitStreak(h, byHabit, today)]));
   return (
     <ReadBoundary key={user.id} lang={lang}>
       <AppShell owner={user.id} lang={lang} name={profile?.name}>
-        <HabitsClient archived={agenda.archived} create={(await searchParams).nuevo==="1"} key={user.id} timeZone={timeZone} routines={agenda.routines} habits={habits} categories={categories} streaks={streaks} logsByHabit={byHabit} today={today} />
+        <HabitsClient archived={agenda.archived} create={(await searchParams).nuevo==="1"} key={user.id} timeZone={timeZone} routines={agenda.routines} habits={habits} categories={categories} streaks={streaks} chainStats={stats} today={today} />
       </AppShell>
     </ReadBoundary>
   );

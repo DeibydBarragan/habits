@@ -1,4 +1,5 @@
 "use client";
+import type { ChainStats } from "@/lib/chains";
 
 import type { Routine } from "@/lib/types";
 
@@ -16,7 +17,7 @@ import { useLang } from "./language";
 import { useHabitFilters, HabitFilters } from "./habit-filters";
 import { HabitCards, ChainCards } from "./habit-cards";
 import { CategoryForm, Categories } from "./habit-categories";
-import { toLocalISODate, type Habit, type HabitCategory, type HabitChain, type HabitLog } from "@/lib/types";
+import { toLocalISODate, type Habit, type HabitCategory, type HabitChain } from "@/lib/types";
 import type { Streak } from "@/lib/streak";
 
 // Modales y formularios pesados fuera del bundle inicial (solo se descargan al abrirse)
@@ -41,7 +42,7 @@ type Props = {
   habits: Habit[];
   categories: HabitCategory[];
   streaks: Record<string, Streak>;
-  logsByHabit?: Map<string, Map<string, HabitLog>>;
+  chainStats: Record<string,ChainStats>;
   routines?: Routine[];
   create?: boolean;
   archived?: {id:string;name:string;trash:boolean}[];
@@ -53,7 +54,7 @@ export function HabitsClient({
   habits,
   categories,
   streaks,
-  logsByHabit = new Map(),
+  chainStats,
   routines,
   create,
   archived = [],
@@ -120,7 +121,7 @@ export function HabitsClient({
           <Categories categories={categories} create={() => catCreateModal.open()} openCatEdit={openCatEdit} />
         </div>
       ) : (
-        <ChainCards filters={filters} categories={categories} logsByHabit={logsByHabit} today={today}
+        <ChainCards filters={filters} categories={categories} chainStats={chainStats} today={today}
           setEditingChain={setEditingChain} setPreviewChain={setPreviewChain} />
       )}
 

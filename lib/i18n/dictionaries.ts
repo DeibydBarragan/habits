@@ -253,7 +253,7 @@ const es = {
     freezeLocked: "2 días seguidos para recargar",
   },
   langToggle: "Change to English",
-  themeToggle: { toLight: "Switch to light mode", toDark: "Switch to dark mode" },
+  themeToggle: { toLight: "Cambiar a modo claro", toDark: "Cambiar a modo oscuro" },
   chart: { bar: "Barras", pie: "Torta", barLabel: "Ver como barras", pieLabel: "Ver como torta" },
   common: {
     search: "Buscar…",
@@ -566,7 +566,7 @@ const en: Dictionary = {
     freezeLocked: "2 straight days to recharge",
   },
   langToggle: "Cambiar a español",
-  themeToggle: { toLight: "Cambiar a modo claro", toDark: "Cambiar a modo oscuro" },
+  themeToggle: { toLight: "Switch to light mode", toDark: "Switch to dark mode" },
   chart: { bar: "Bars", pie: "Pie", barLabel: "Bar chart view", pieLabel: "Pie chart view" },
   common: {
     search: "Search…",

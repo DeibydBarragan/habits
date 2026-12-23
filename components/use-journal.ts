@@ -46,11 +46,11 @@ type Page = { key: string; rows: HabitLog[] | null };
 
 // Mount a separate session for each account/day. Changes to a past date never
 // reuse today's value, even if the response arrives after navigation.
-export function useJournal(owner: string, today: string, month: string, base: Logs) {
+export function useJournal(owner: string, today: string, month: string, base: Logs, loaded = false) {
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<Page>();
   const key = owner + "/" + month + "/" + attempt;
-  const remote = month + "-01" < detailStart(today);
+  const remote = !loaded && month + "-01" < detailStart(today);
   useEffect(() => {
     if (!remote || !owner) return;
     let disposed = false;

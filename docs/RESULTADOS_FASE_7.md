@@ -1,6 +1,6 @@
 # Habits · Fase 7 · Agenda sin conexión
 
-Implementación local en `codex/fase-7`, a partir de la [fase 6](RESULTADOS_FASE_6.md). Reutiliza el registro por revisiones y la operación `apply_log_command` de Supabase. No requiere migraciones adicionales.
+Publicada en `main` en `7c10632`, a partir de la [fase 6](RESULTADOS_FASE_6.md). Reutiliza el registro por revisiones y la operación `apply_log_command` de Supabase. No requiere migraciones adicionales.
 
 ## Uso
 
@@ -29,3 +29,7 @@ Las cuentas, las rutinas y los borrados definitivos requieren conexión. Si hay 
 | R27 | Dos pestañas compartieron la cola. Al salir, la agenda quedó oculta. Con otra identidad hubo cero escrituras. Al actualizar el Service Worker se conservaron la operación pendiente y una caché ajena. Al recuperar la cuenta se confirmó una sola operación. |
 
 Pasaron las 46 pruebas unitarias y los 21 escenarios de Chromium, además de ESLint, TypeScript y la compilación de producción. Queda fuera de estas comprobaciones el comportamiento en dispositivos físicos y en otros navegadores.
+
+## Producción
+
+[GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51267842198) terminó correctamente. Vercel informó `READY` para el commit de producción y la [pantalla sin conexión](https://habits-gamma-ten.vercel.app/offline.html) respondió HTTP 200. Para comprobar los datos de una cuenta hay que sincronizar primero Hoy desde ese navegador.

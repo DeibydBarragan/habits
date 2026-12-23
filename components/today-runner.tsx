@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMotionValue } from "framer-motion";
 import { Button, Modal, toast, useOverlayState } from "@heroui/react";
@@ -19,6 +20,7 @@ import { minuteOfDay, moveVisible } from "@/lib/routine-order";
 import { buildHabitChains } from "@/lib/chains";
 
 type Props = {
+  scoped?:boolean;
   habits?: Habit[];
   allHabits?: Habit[];
   categories: HabitCategory[];
@@ -59,19 +61,22 @@ export function TodayRunner(props: Props) {
 }
 
 function TodayNavigation(props: Props) {
+  const router=useRouter();
   const { today, initialDate } = props;
   const [selectedDate, setDate] = useState(() =>
     isISODate(initialDate) && initialDate <= today ? initialDate : today);
   useEffect(() => {
+    if(props.scoped)return;
     const onPop = () => {
       const date = new URLSearchParams(window.location.search).get("fecha");
       setDate(isISODate(date) && date <= today ? date : today);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [today]);
+  }, [today,props.scoped]);
   function handleSelectDate(date: string) {
     if (!isISODate(date) || date > today) return;
+    if(props.scoped)return router.replace(date===today?"/hoy":"/hoy?fecha="+date,{scroll:false});
     setDate(date);
     window.history.replaceState(null, "", date === today ? "/hoy" : "/hoy?fecha=" + date);
   }
@@ -79,13 +84,13 @@ function TodayNavigation(props: Props) {
     startId={selectedDate === initialDate ? props.startId : null} handleSelectDate={handleSelectDate} />;
 }
 
-function TodaySession({ timeZone,routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
+function TodaySession({ scoped,timeZone,routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
   selectedDate: string;
   handleSelectDate: (date: string) => void;
 }) {
   const { lang, t } = useLang();
   const fullHabitsList = allHabits ?? habits ?? EMPTY_HABITS;
-  const journal = useJournal(fullHabitsList[0]?.user_id ?? "", today, selectedDate.slice(0, 7), logsByHabit);
+  const journal = useJournal(fullHabitsList[0]?.user_id ?? "", today, selectedDate.slice(0, 7), logsByHabit,scoped);
   const activeHabits = useMemo(() => fullHabitsList.filter(h => isHabitActiveOn(h, selectedDate)).map(h => habitAt(h, selectedDate)), [fullHabitsList, selectedDate]);
   const byId = useMemo(() => new Map(activeHabits.map(h => [h.id, h])), [activeHabits]);
   const start = startId && byId.has(startId) ? startId : null;
@@ -202,8 +207,13 @@ function TodaySession({ timeZone,routines, habits, allHabits, categories, logsBy
 
   return (
     <>
-      <DateNavigator today={today} selectedDate={selectedDate} handleSelectDate={handleSelectDate} />
-      {routines && selectedDate===today && <OfflineStatus saving={saving} habits={activeHabits} logs={journal.confirmed} owner={fullHabitsList[0]?.user_id} today={today} lang={lang}/>}
+      <div className="mx-auto mb-5 flex max-w-2xl flex-wrap items-center justify-between gap-3">
+        <DateNavigator today={today} selectedDate={selectedDate} handleSelectDate={handleSelectDate} />
+        {routines && selectedDate === today && (
+          <OfflineStatus saving={saving} habits={activeHabits} logs={journal.confirmed}
+            owner={fullHabitsList[0]?.user_id} today={today} lang={lang} />
+        )}
+      </div>
       {/* Habits View: List or Chain */}
       <JournalNotice journal={journal} />
       {!state.isOpen && routines && <GuidedClock habits={fullHabitsList} zone={timeZone}/>}

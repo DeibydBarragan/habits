@@ -19,7 +19,7 @@ export function ReportChart({ view, activeDone, activeTotal, activePct, activeCo
       <p className="text-sm text-muted py-2">{t.reports.empty}</p>
     ) : view === "bar" ? (
       <div className="space-y-2 py-1">
-        <ProgressBar value={activePct}>
+        <ProgressBar aria-label={t.reports.complianceRate} value={activePct}>
           <ProgressBar.Track className="h-3.5 rounded-full bg-default/20">
             <ProgressBar.Fill style={{ background: activeColor, width: `${activePct}%` }} className="rounded-full" />
           </ProgressBar.Track>
@@ -32,7 +32,7 @@ export function ReportChart({ view, activeDone, activeTotal, activePct, activeCo
       </div>
     ) : (
       <div className="flex items-center gap-6 py-2">
-        <svg width="100" height="100" viewBox="0 0 110 110" role="img" aria-label={`${activePct}%`} className="shrink-0">
+        <svg width="100" height="100" viewBox="0 0 110 110" role="img" aria-label={`${t.today.done} ${activeDone}/${activeTotal} (${activePct}%), ${t.today.missed} ${activeMiss}`} className="shrink-0">
           <circle cx="55" cy="55" r={R} fill="none" strokeWidth="12" className="stroke-default/20" />
           <circle
             cx="55"

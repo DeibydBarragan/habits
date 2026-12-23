@@ -32,6 +32,7 @@ const habit = {
   created_at: "2025-01-01T12:00:00Z",
 };
 
+let sample=[], history=[], stats={};
 createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, isolated.NEXT_PUBLIC_SUPABASE_URL);
   let raw = "";
@@ -41,8 +42,18 @@ createServer(async (req, res) => {
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(value));
   }
+  if(pathname==="/metrics"){
+    if(req.method==="POST")stats={requests:0,pages:0,rows:0};
+    return send(stats);
+  }
+  if(sample.length && pathname.startsWith("/rest/"))stats.requests++;
   if (pathname === "/") return send({ link, passwordChanged, refreshes, sessions,operations:receipts.size,count:entry?.count });
   if (pathname === "/scenario") {
+    sample=Array.from({length:body.size??0},(_,i)=>i?{...habit,id:crypto.randomUUID(),name:"Demo "+i}:habit);
+    history=Array.from({length:body.days??0},(_,i)=>{
+      const date=new Date(Date.now()-(i+1)*86400000).toLocaleDateString("en-CA",{timeZone:"America/Bogota"});
+      return sample.map(h=>({id:crypto.randomUUID(),user_id:id,habit_id:h.id,date,status:"done",count:null,counts:{},revision:crypto.randomUUID()}));
+    }).reverse().flat();
     failRead = !!body.failRead;
     failWrite = !!body.failWrite;
     failLogout = !!body.failLogout;
@@ -113,6 +124,25 @@ createServer(async (req, res) => {
       routine = { id:cid, name:body.p_name, source_head:null, chain_time:body.p_time,
         valid_from:"2025-01-01",valid_until:null,estimated:false };
       return send(cid);
+    }
+    if(sample.length){
+      if(pathname.endsWith("/habits")){
+        res.setHeader("Content-Range","0-"+(sample.length-1)+"/"+sample.length);
+        return send(sample);
+      }
+      if(pathname.endsWith("/rpc/journal_model"))return send({
+        zone:"America/Bogota",steps:[],chains:[],plans:[],sessions:[],pauses:[],resets:[],
+        versions:sample.map((h,i)=>({...h,habit_id:h.id,valid_from:"2025-01-01",estimated:true,...(i?{}:{tracking_mode:"count",target_count:5})}))
+      });
+      if(pathname.endsWith("/habit_logs")){
+        const bounds=searchParams.getAll("date");
+        const rows=(entry?[...history,entry]:history).filter(r=>bounds.every(f=>f.startsWith("gte.")?r.date>=f.slice(4):r.date<=f.slice(4)));
+        const start=Number(searchParams.get("offset"));
+        const part=rows.slice(start,start+Number(searchParams.get("limit")??500));
+        stats.pages++;stats.rows+=part.length;
+        res.setHeader("Content-Range",part.length?start+"-"+(start+part.length-1)+"/"+rows.length:"*/0");
+        return send(part);
+      }
     }
     if (routine && pathname.endsWith("/habits")) {
       res.setHeader("Content-Range","0-1/2");

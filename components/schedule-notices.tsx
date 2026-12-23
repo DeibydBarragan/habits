@@ -47,7 +47,7 @@ export function ScheduleNotices({
                             : "Missed"}
                     </span>
                   </div>
-                  <progress className="mt-2 h-2 w-full accent-accent" max={goal.target} value={goal.done} />
+                  <progress aria-label={h.name} className="mt-2 h-2 w-full accent-accent" max={goal.target} value={goal.done} />
                   {goal.impossible && (
                     <a className="block text-xs underline" href="/habitos">
                       {es ? "No quedan días suficientes. Ajustar meta" : "Not enough days left. Adjust goal"}

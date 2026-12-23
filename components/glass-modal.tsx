@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useCallback, type ReactNode } from "react";
+import { useLayoutEffect, useId, useRef, useCallback, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@heroui/react";
+import { useLang } from "./language";
 import { X } from "lucide-react";
 
 export type GlassModalProps = {
   isOpen?: boolean;
   onClose?: () => void;
   state?: { isOpen: boolean; close: () => void; open?: () => void };
+  accessibleName?: string;
   title?: ReactNode;
   subtitle?: ReactNode;
   icon?: ReactNode;
@@ -36,6 +38,7 @@ export function GlassModal({
   isOpen: directIsOpen,
   onClose: directOnClose,
   state,
+  accessibleName,
   title,
   subtitle,
   icon,
@@ -57,32 +60,58 @@ export function GlassModal({
     }
   }, [state, directOnClose]);
 
-  // Handle escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isDismissable) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isDismissable, onClose]);
-
-  // Lock body scroll when modal is open
-  useEffect(() => {
-    if (!isOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+  const { lang } = useLang();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!el || !isOpen) return;
+    const trigger = document.activeElement;
+    el.showModal();
+    el.querySelector<HTMLElement>("h2,input:not([type=hidden]):not(:disabled)")?.focus({
+      preventScroll: true,
+    });
     return () => {
-      document.body.style.overflow = originalOverflow;
+      el.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
   if (!isOpen || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999]" role="dialog" aria-label={typeof title === "string" ? title : undefined} aria-modal="true">
+    <dialog
+      ref={dialog}
+      className="habits-dialog"
+      aria-labelledby={title ? heading : undefined}
+      aria-label={title ? undefined : (accessibleName ?? (lang === "es" ? "Confirmación" : "Confirmation"))}
+      aria-modal="true"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (isDismissable) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const items = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>(
+            "button,input,textarea,select,a[href],[tabindex]",
+          ),
+        ).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+        const first = items[0],
+          last = items.at(-1);
+        if (!first || !last) return;
+        if (
+          event.shiftKey &&
+          (document.activeElement === first || !items.includes(document.activeElement as HTMLElement))
+        ) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }}
+    >
       {/* Sibling 1: Backdrop overlay (independiente para no interferir con el blur del panel) */}
       <div
         className="fixed inset-0 glass-backdrop"
@@ -104,7 +133,7 @@ export function GlassModal({
               isIconOnly
               size="sm"
               variant="ghost"
-              aria-label="Cerrar"
+              aria-label={lang === "es" ? "Cerrar" : "Close"}
               className="absolute top-4 right-4 h-8 w-8 rounded-full text-muted hover:text-foreground hover:bg-white/15 dark:hover:bg-white/10 shrink-0 z-20"
               onPress={onClose}
             >
@@ -119,30 +148,30 @@ export function GlassModal({
                 hideHeaderDivider ? "pb-1 mb-3" : "border-b border-white/10 pb-4 mb-4"
               } ${centeredLayout ? "flex-col items-center text-center pr-0" : "pr-8"}`}
             >
-              <div className={`flex ${centeredLayout ? "flex-col items-center text-center" : "items-center"} gap-3 min-w-0`}>
+              <div
+                className={`flex ${centeredLayout ? "flex-col items-center text-center" : "items-center"} gap-3 min-w-0`}
+              >
                 {icon && (
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent border border-accent/25 shadow-xs">
                     {icon}
                   </span>
                 )}
                 <div className="flex flex-col min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground truncate">
+                  <h2
+                    tabIndex={-1}
+                    id={heading}
+                    className="text-lg sm:text-xl font-bold tracking-tight text-foreground truncate"
+                  >
                     {title}
                   </h2>
-                  {subtitle && (
-                    <p className="text-xs text-muted font-medium mt-0.5 truncate">
-                      {subtitle}
-                    </p>
-                  )}
+                  {subtitle && <p className="text-xs text-muted font-medium mt-0.5 truncate">{subtitle}</p>}
                 </div>
               </div>
             </div>
           )}
 
           {/* Modal Body with guaranteed internal scroll */}
-          <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-1 -mr-1">
-            {children}
-          </div>
+          <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-1 -mr-1">{children}</div>
 
           {/* Modal Footer */}
           {footer && (
@@ -152,7 +181,7 @@ export function GlassModal({
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </dialog>,
+    document.body,
   );
 }

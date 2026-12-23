@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useJournal, useLocalDay } from "./use-journal";
 import { Button, Card, ProgressBar } from "@heroui/react";
@@ -26,6 +27,7 @@ import { habitStart } from "@/lib/types";
 import { habitRate30 } from "@/lib/domain/daily";
 
 type Props = {
+  scoped?:boolean;
   query?: Record<string,string|string[]|undefined>;
   habits: Habit[];
   categories: HabitCategory[];
@@ -40,11 +42,20 @@ export function ReportsClient(props: Props) {
   return <ReportsSession key={(props.habits[0]?.user_id ?? "") + today} {...props} today={today} />;
 }
 
-function ReportsSession({ query = {}, routines, habits, categories, logsByHabit: base = new Map(), today }: Props) {
+function ReportsSession({ scoped,query = {}, routines, habits, categories, logsByHabit: base = new Map(), today }: Props) {
   const { t } = useLang();
   const [reportMode, setReportMode] = useState<"habits" | "chains">(query.mode==="chains"?"chains":"habits");
   const first=habits.reduce((d,h)=>habitStart(h)<d?habitStart(h):d,routines?.reduce((d,r)=>r.valid_from<d?r.valid_from:d,today)??today);
-  const [period,select]=useState(()=>reportPeriod(String(query.range),today,first,String(query.from),String(query.to)));
+  const router=useRouter();
+  const [period,setPeriod]=useState(()=>reportPeriod(String(query.range),today,first,String(query.from),String(query.to)));
+  function select(next:typeof period){
+    if(!scoped)return setPeriod(next);
+    const params=new URLSearchParams(window.location.search);
+    params.set("range",next.range);
+    params.set("from",next.start);
+    params.set("to",next.end);
+    router.replace("/informes?"+params.toString(),{scroll:false});
+  }
   const ym={y:Number(period.end.slice(0,4)),m:Number(period.end.slice(5,7))};
   function setYm(update:React.SetStateAction<typeof ym>){
     const next=typeof update==="function"?update(ym):update;
@@ -60,7 +71,7 @@ function ReportsSession({ query = {}, routines, habits, categories, logsByHabit:
 
   const [view, setView] = useState<"bar" | "pie">("bar");
   const month = ym.y + "-" + String(ym.m).padStart(2, "0");
-  const journal = useJournal(habits[0]?.user_id ?? "", today, month, base);
+  const journal = useJournal(habits[0]?.user_id ?? "", today, month, base,scoped);
   const logsByHabit = journal.logs;
   const habit = habits.find(h => h.id === selHabitId) ?? habits[0];
   const streak = useMemo(() => habit && habitStreak(habit, logsByHabit, today, period.end), [habit, logsByHabit, today, period.end]);
@@ -171,7 +182,7 @@ function ReportsSession({ query = {}, routines, habits, categories, logsByHabit:
                 if (val) setSelHabitId(val);
               }}
               placeholder={t.reports.pick}
-              searchPlaceholder={`${t.common?.search || "Buscar"} hábito…`}
+              searchPlaceholder={t.common.search}
               allowClear={false}
             />
           ) : (
@@ -182,7 +193,7 @@ function ReportsSession({ query = {}, routines, habits, categories, logsByHabit:
                 if (val) setSelChainId(val);
               }}
               placeholder={t.views.tabChains}
-              searchPlaceholder={`${t.common?.search || "Buscar"} cadena…`}
+              searchPlaceholder={t.common.search}
               allowClear={false}
               disabled={chains.length === 0}
             />
@@ -190,7 +201,7 @@ function ReportsSession({ query = {}, routines, habits, categories, logsByHabit:
         </div>
 
         {/* Bar vs Pie Chart Switcher */}
-        <div className="flex gap-1 bg-surface/60 dark:bg-zinc-900/60 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-2xl p-1 shadow-xs shrink-0" role="group" aria-label="view">
+        <div className="flex gap-1 bg-surface/60 dark:bg-zinc-900/60 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-2xl p-1 shadow-xs shrink-0" role="group" aria-label={t.reports.title}>
           <AppTooltip content={t.chart.bar}>
             <Button
               isIconOnly
