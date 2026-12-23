@@ -83,14 +83,14 @@ export function HabitFilters({ filters, categories, habits }: {
       {/* Tabs & Search Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-border/40">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-surface/60 dark:bg-zinc-900/60 backdrop-blur-md border border-white/20 dark:border-white/10 w-fit shadow-xs">
+        <div className="flex max-w-full items-center gap-1 rounded-2xl border border-border bg-surface p-1">
           <button
             type="button"
             onClick={() => {
               setActiveTab("habits");
               setSearchQuery("");
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-2 sm:px-4 min-h-10 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1 sm:gap-2 cursor-pointer ${
               activeTab === "habits"
                 ? "bg-accent text-accent-foreground shadow-xs"
                 : "text-muted hover:text-foreground"
@@ -106,7 +106,7 @@ export function HabitFilters({ filters, categories, habits }: {
               setActiveTab("chains");
               setSearchQuery("");
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-2 sm:px-4 min-h-10 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1 sm:gap-2 cursor-pointer ${
               activeTab === "chains"
                 ? "bg-accent text-accent-foreground shadow-xs"
                 : "text-muted hover:text-foreground"

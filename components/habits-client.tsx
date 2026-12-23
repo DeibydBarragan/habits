@@ -102,7 +102,7 @@ export function HabitsClient({
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.habit.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.habit.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {routines && <Button variant="secondary" onPress={()=>setNewRoutine(true)}>{lang==="es"?"Nueva rutina":"New routine"}</Button>}
           <Button variant="primary" onPress={() => createModal.open()}>
             <span className="flex items-center gap-1.5">

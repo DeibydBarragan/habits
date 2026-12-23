@@ -12,6 +12,8 @@ let link;
 let passwordChanged = false;
 let failLogout = false;
 let populated = false;
+let archived = false;
+let trashed = null;
 let versioned = false;
 let routine;
 let created = [];
@@ -42,6 +44,8 @@ createServer(async (req, res) => {
     failWrite = !!body.failWrite;
     failLogout = !!body.failLogout;
     populated = !!body.populated;
+    archived = false;
+    trashed = null;
     versioned = !!body.versioned;
     routine = null;
     created = [];
@@ -123,6 +127,12 @@ createServer(async (req, res) => {
       else return send({error:"conflict"});
       return send({ row: entry, previous });
     }
+    if (versioned && pathname.endsWith("/habits") && req.method === "PATCH" && !failWrite) {
+      if (searchParams.get("id") !== "eq."+habit.id || searchParams.get("user_id") !== "eq."+id) return send({},403);
+      if ("archived" in body) archived = body.archived;
+      if ("trashed_at" in body) trashed = body.trashed_at;
+      return send({id:habit.id});
+    }
     if (req.method !== "GET") return failWrite ? send({ message: "Denied" }, 403) : send({ id });
     if (pathname.endsWith("/profiles")) return send([{ name: "Demo" }]);
     if (pathname.endsWith("/habits") && failRead) return send({ message: "Unavailable" }, 403);
@@ -131,7 +141,7 @@ createServer(async (req, res) => {
       res.setHeader("Content-Range", entry ? "0-0/1" : "*/0");
       return send(entry ? [entry] : []);
     }
-    return send(pathname.endsWith("/habits") && populated ? [habit] : []);
+    return send(pathname.endsWith("/habits") && populated ? [{...habit,archived,trashed_at:trashed}] : []);
   }
   send({}, 404);
 }).listen(45432, "127.0.0.1");

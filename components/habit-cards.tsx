@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button, Card } from "@heroui/react";
 import { Clock, Eye, Pencil, Workflow } from "lucide-react";
 import { CategoryIcon } from "./category-icon";
@@ -13,6 +14,16 @@ import type { Logs } from "@/lib/domain/daily";
 import type { useHabitFilters } from "./habit-filters";
 import { formatChainTime } from "./format-chain-time";
 
+function EmptyList({icon,title,description}:{icon:ReactNode;title:string;description:string}) {
+  return <Card className="rounded-2xl border border-border bg-surface">
+    <Card.Content className="flex flex-col items-center gap-2 p-8 text-center">
+      <span className="text-4xl text-muted" aria-hidden>{icon}</span>
+      <p className="font-semibold">{title}</p>
+      <p className="max-w-md text-sm text-muted">{description}</p>
+    </Card.Content>
+  </Card>;
+}
+
 type Cards = { filters: ReturnType<typeof useHabitFilters>; categories: HabitCategory[] };
 
 export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
@@ -25,13 +36,7 @@ export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-3 w-full">
       {filteredHabits.length === 0 ? (
-        <Card className="rounded-2xl bg-surface">
-          <Card.Content className="p-8 text-center">
-            <p className="text-4xl" aria-hidden>○</p>
-            <p className="mt-2 font-medium">{t.habit.emptyTitle}</p>
-            <p className="mt-1 text-sm text-muted">{t.habit.emptySub}</p>
-          </Card.Content>
-        </Card>
+        <EmptyList icon="○" title={t.habit.emptyTitle} description={t.habit.emptySub} />
       ) : (
         <>
         <Stagger key={activeTab} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
@@ -113,17 +118,9 @@ export function ChainCards({ filters, categories, logsByHabit, today, setEditing
   return (
     <div className="flex flex-col gap-4 w-full">
       {filteredChains.length === 0 ? (
-        <Card className="rounded-2xl bg-surface border border-border/50">
-          <Card.Content className="p-10 text-center flex flex-col items-center justify-center gap-2">
-            <Workflow size={36} className="text-muted/60" />
-            <p className="font-semibold text-foreground text-base">
-              {chains.length === 0 ? t.views.emptyChainsTitle : t.views.emptyChainsFilter}
-            </p>
-            <p className="text-xs text-muted max-w-md">
-              {chains.length === 0 ? t.views.emptyChainsSub : t.views.emptyChainsFilterSub}
-            </p>
-          </Card.Content>
-        </Card>
+        <EmptyList icon={<Workflow size={36}/>}
+          title={chains.length ? t.views.emptyChainsFilter : t.views.emptyChainsTitle}
+          description={chains.length ? t.views.emptyChainsFilterSub : t.views.emptyChainsSub} />
       ) : (
         <>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
