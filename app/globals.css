@@ -51,7 +51,7 @@ body {
 
 /* Backdrop overlay — cubre la pantalla detrás del modal */
 .glass-backdrop {
-  background: rgba(0, 0, 0, 0.2);
+  background: rgba(0, 15, 12, 0.38);
 }
 .dark .glass-backdrop {
   background: rgba(0, 0, 0, 0.28);
@@ -90,13 +90,13 @@ body {
               inset 0 1px 0 rgba(255, 255, 255, 0.25);
   backdrop-filter: blur(32px) saturate(1.6);
   -webkit-backdrop-filter: blur(32px) saturate(1.6);
-  background: rgba(255, 255, 255, 0.32);
+  background: var(--surface);
 }
 .dark .glass-panel {
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
               inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  background: rgba(22, 24, 32, 0.22);
+  background: var(--surface);
 }
 
 /* Dropdown popover con glass (SearchableSelect) */
@@ -208,12 +208,12 @@ body {
   .glass-panel {
     backdrop-filter: blur(24px) saturate(1.45);
     -webkit-backdrop-filter: blur(24px) saturate(1.45);
-    background: rgba(255, 255, 255, 0.32);
+    background: var(--surface);
     box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.25),
       inset 0 1px 0 rgba(255, 255, 255, 0.25);
   }
   .dark .glass-panel {
-    background: rgba(22, 24, 32, 0.22);
+    background: var(--surface);
     box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.5),
       inset 0 1px 0 rgba(255, 255, 255, 0.15);
   }

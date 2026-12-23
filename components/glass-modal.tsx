@@ -82,7 +82,7 @@ export function GlassModal({
   if (!isOpen || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[9999]" role="dialog" aria-label={typeof title === "string" ? title : undefined} aria-modal="true">
       {/* Sibling 1: Backdrop overlay (independiente para no interferir con el blur del panel) */}
       <div
         className="fixed inset-0 glass-backdrop"
@@ -95,7 +95,7 @@ export function GlassModal({
       {/* Sibling 2: Contenedor de posicionamiento centrado con scroll garantizado */}
       <div className="fixed inset-0 z-10 flex items-center justify-center p-3 sm:p-5 overflow-y-auto pointer-events-none">
         <div
-          className={`w-full ${MAX_WIDTH_MAP[maxWidth] ?? "max-w-md"} max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3.5rem)] my-auto shrink-0 glass-panel p-6 sm:p-7 flex flex-col pointer-events-auto relative ${className}`}
+          className={`w-full ${MAX_WIDTH_MAP[maxWidth] ?? "max-w-md"} max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3.5rem)] my-auto shrink-0 glass-panel p-4 sm:p-7 flex flex-col pointer-events-auto relative ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Floating Close Button */}

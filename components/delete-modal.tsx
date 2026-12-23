@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Archive, X } from "lucide-react";
 import { Button, Spinner } from "@heroui/react";
 import { useLang } from "@/components/language";
 import { attempt, type ActionResult } from "@/lib/result";
@@ -46,9 +46,9 @@ export function DeleteModal({
         isIconOnly
         aria-label={ariaLabel}
         onPress={() => { setError(""); setIsOpen(true); }}
-        className="h-8 w-8 rounded-xl text-muted hover:text-danger hover:bg-danger/10 transition-colors"
+        className="h-10 w-10 rounded-xl text-muted hover:text-danger hover:bg-danger/10 transition-colors"
       >
-        <X size={15} />
+        {confirmLabel ? <Archive size={16}/> : <X size={15} />}
       </Button>
 
       <GlassModal

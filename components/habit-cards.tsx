@@ -45,8 +45,8 @@ export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
             return (
               <StaggerItem key={h.id} className="h-full cv-auto">
                 <Card className="rounded-2xl bg-surface h-full border border-border/50 hover:border-border/80 transition-all">
-                  <Card.Content className="p-4 flex flex-col justify-between h-full">
-                    <div className="flex items-start gap-3">
+                  <Card.Content className="p-3 sm:p-4 flex flex-col justify-between h-full">
+                    <div className="flex items-start gap-2">
                       <span
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                         style={{ backgroundColor: h.color + "30", color: h.color }}

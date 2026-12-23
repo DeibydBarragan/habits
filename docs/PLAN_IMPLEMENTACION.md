@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Avance de la fase 4](RESULTADOS_FASE_4.md) en la rama local `codex/fase-4`.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -128,7 +128,7 @@ Se ensayó la reversión con tres cuentas sintéticas y se verificó la [activac
 
 **Prioridad alta · 20–35 h.** Conservar la identidad esmeralda y hacer que el registro diario se pueda completar con una mano, teclado o ratón.
 
-- [ ] **4.1 · Diseñar componentes compartidos (3–5 h).** Unificar botones, tarjetas, estados vacíos, selectores, confirmaciones y calendarios. Aplicar contraste dinámico, etiquetas y foco visible desde el inicio. Reservar el efecto de cristal para capas superpuestas.
+- [x] **4.1 · Diseñar componentes compartidos (3–5 h).** Unificar botones, tarjetas, estados vacíos, selectores, confirmaciones y calendarios. Aplicar contraste dinámico, etiquetas y foco visible desde el inicio. Reservar el efecto de cristal para capas superpuestas.
 - [x] **4.2 · Organizar Hoy (4–7 h).** Mostrar progreso, pendientes, siguiente rutina y resumen final. Permitir ocultar completados, crear un hábito y retomar una sesión. Ordenar por hora local y franjas con prioridad explícita. Tratar `null` y `anytime` de manera uniforme. Guardar el orden manual por cuenta sin perder las rutinas inactivas de ese día.
 - [x] **4.3 · Mejorar tarjetas (4–6 h).** Mostrar el paso actual, botones para completar, saltar y fallar, edición de cantidades, cierre y deshacer. Conservar gestos y teclado. Reanudar desde el primer pendiente, omitir los pasos ya confirmados y permitir corregir el pasado con la fecha visible.
 - [x] **4.4 · Crear el editor de cadenas (5–9 h).** Crear, renombrar, duplicar, desactivar y previsualizar rutinas. Añadir hábitos existentes o nuevos. Reordenar con arrastre y botones de teclado. Guardar el conjunto de cambios en una transacción. Explicar cuándo un paso se comparte con otra rutina.

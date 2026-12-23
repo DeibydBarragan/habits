@@ -171,12 +171,20 @@ test("R17 · reordena con teclado y retoma en una segunda sesión móvil", async
   }
   await dialog.getByRole("button",{name:"Subir Caminar"}).press("Enter");
   await expect(dialog.getByText("Caminar → Leer")).toBeVisible();
+  await page.screenshot({path:"test-results/editor.png"});
+  await page.setViewportSize({width:360,height:780});
+  await page.screenshot({path:"test-results/editor-mobile.png"});
+  expect(await dialog.locator("fieldset").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({width:1280,height:720});
   await dialog.getByRole("button",{name:"Guardar rutina"}).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button",{name:/Cadenas de hábitos/}).click();
   await page.getByRole("button",{name:"Cualquier momento",exact:true}).click();
   await expect(page.getByText("Antes de salir",{exact:true})).toBeVisible();
   await page.goto("/hoy");
+  await page.getByRole("button",{name:"Empezar cadena"}).waitFor();
+  await expect.poll(()=>page.locator("main header").last().evaluate(el=>{for(let n:Element|null=el;n;n=n.parentElement)if(Number(getComputedStyle(n).opacity)<.99)return false;return true;})).toBe(true);
+  await page.screenshot({path:"test-results/hoy.png"});
   await page.getByRole("button",{name:"Empezar cadena"}).click();
   await expect(dialog.getByText("Caminar",{exact:true})).toBeVisible();
   await dialog.getByRole("button",{name:"Hecho",exact:true}).click();
@@ -187,6 +195,7 @@ test("R17 · reordena con teclado y retoma en una segunda sesión móvil", async
     await enter(mobile);
     await mobile.getByRole("button",{name:"Continuar cadena"}).click();
     await expect(mobile.getByRole("dialog").getByText("Leer",{exact:true})).toBeVisible();
+    await mobile.screenshot({path:"test-results/paso.png"});
     expect(await mobile.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   } finally {await mobile.close();}
 });
@@ -198,6 +207,8 @@ test("R18 · archivar, mover a papelera y restaurar conserva el avance en móvil
   await page.getByRole("button",{name:"+1",exact:true}).click();
   await expect(page.getByRole("button",{name:/Deshacer/})).toBeVisible();
   await page.goto("/habitos");
+  await page.getByRole("button",{name:"Archivar hábito Leer"}).waitFor();
+  await page.screenshot({path:"test-results/habitos.png"});
   await page.getByRole("button",{name:"Archivar hábito Leer"}).click();
   await page.getByRole("dialog").getByRole("button",{name:"Archivar hábito"}).click();
   await page.locator("summary").filter({hasText:"Archivados"}).click();

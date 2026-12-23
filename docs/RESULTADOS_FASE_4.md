@@ -1,6 +1,6 @@
 # Habits · Fase 4 · Hoy y rutinas
 
-22 de diciembre de 2026 · Rama local `codex/fase-4`. La versión pública permanece en [fase 3](RESULTADOS_FASE_3.md). La [migración de la fase 4](../supabase/migrations/20261223001000_routine_editor.sql) se probó únicamente en PostgreSQL temporal.
+22 de diciembre de 2026 · Fase 4 en `main`. La [migración](../supabase/migrations/20261223023241_routine_editor.sql) quedó instalada en `supabase-habits` con la conexión Habits and expenses.
 
 ## Avances
 
@@ -20,8 +20,10 @@
 
 Se ejecutaron `npm run typecheck`, `npm run lint`, `npm run test:unit` (35 pruebas), `npm run test:db`, `npm run build:e2e`, `npm run test:e2e` (12 escenarios) y `npm run build`.
 
-## Antes de publicar
+## Verificación de la entrega
 
-1. Se unificaron los estados vacíos de hábitos y rutinas y se adaptaron los controles para pantallas estrechas. Queda revisar la coherencia visual general y el contraste en dispositivos físicos. La eliminación definitiva del historial se mantiene fuera de la interfaz hasta disponer de exportación.
-2. Ensayar la migración de la fase 4 en una copia de Supabase con el historial de la fase 3. Verificar las rutinas importadas y las políticas de acceso con dos usuarios. Las versiones anteriores a la edición se conservan por fecha. Las modificaciones del mismo día reemplazan la composición de ese día.
-3. Coordinar la instalación de la migración y la publicación de la interfaz. Antes de aplicar el SQL nuevo, las funciones de edición de rutinas, restauración, cantidades exactas y papelera de esta rama requieren la base de pruebas. No probarlas contra el proyecto activo de fase 3.
+Se revisaron capturas en Chromium a 1280 y 360 px. Se corrigió la transparencia que dificultaba leer los pasos, se ajustaron los controles móviles y se identificó la acción de archivar con su propio icono. Se comprobó que el editor no desborda a 360 px. No se probaron dispositivos físicos.
+
+PostgreSQL temporal permitió ensayar migraciones, acceso entre cuentas y restauración. En producción se verificaron antes y después 17 hábitos, 3 rutinas, 17 pasos y 4 registros con idéntica huella del historial. Cero incidencias de migración y todas las tablas públicas con RLS. Solo el rol autenticado de los dos roles cliente puede ejecutar save_routine. No se hicieron escrituras de prueba en cuentas reales.
+
+El asesor de Supabase señala las funciones con privilegios elevados, la ruta de búsqueda de prevent_habit_cycle y la protección de contraseñas filtradas. Las tablas privadas de journal permanecen cerradas a los clientes. Revisar los avisos por separado antes de cambiar permisos de funciones de autenticación.
