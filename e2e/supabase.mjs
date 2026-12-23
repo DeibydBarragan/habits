@@ -17,6 +17,7 @@ let trashed = null;
 let versioned = false;
 let routine;
 let created = [];
+let plans=[], sessions=[],pauses=[];
 let entry = null;
 let operation = null;
 let denyGoogle = false;
@@ -38,12 +39,13 @@ createServer(async (req, res) => {
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(value));
   }
-  if (pathname === "/") return send({ link, passwordChanged, refreshes });
+  if (pathname === "/") return send({ link, passwordChanged, refreshes, sessions });
   if (pathname === "/scenario") {
     failRead = !!body.failRead;
     failWrite = !!body.failWrite;
     failLogout = !!body.failLogout;
     populated = !!body.populated;
+    plans=[];sessions=[];pauses=[];
     archived = false;
     trashed = null;
     versioned = !!body.versioned;
@@ -91,6 +93,17 @@ createServer(async (req, res) => {
     if (req.headers.authorization !== "Bearer local-token") return send({}, 401);
     if (pathname.endsWith("/rpc/journal_enabled")) return send(versioned);
     if (pathname.endsWith("/rpc/journal_summary")) return send({});
+    if(pathname.endsWith("/rpc/configure_activity")){
+      if(!versioned||body.p_id!==habit.id)return send(false);
+      const p=body.p_data;
+      plans=[{habit_id:habit.id,goals:p.goal?[p.goal]:[],instructions:p.instructions,rest_seconds:p.rest,reminder:p.reminder}];
+      if(p.from)pauses=[{habit_id:habit.id,starts_on:p.from,ends_on:p.to}];
+      return send(true);
+    }
+    if(pathname.endsWith("/rpc/finish_session")){
+      sessions.push({habit_id:body.p_habit,day:body.p_day,elapsed_ms:body.p_ms});
+      return send(true);
+    }
     if (pathname.endsWith("/rpc/save_routine")) {
       const cid = crypto.randomUUID();
       created = body.p_steps.map(step=>({...habit,id:crypto.randomUUID(),name:step.name}));
@@ -113,14 +126,16 @@ createServer(async (req, res) => {
       return send({row:entry,previous:null});
     }
     if (pathname.endsWith("/rpc/journal_model")) return send(versioned ? {
-      zone: "America/Bogota", steps: [], chains: [], pauses: [], resets: [],
+      zone: "America/Bogota", steps: [], chains: [], plans, sessions, pauses, resets: [],
       versions: [{ ...habit, habit_id: habit.id, valid_from: "2025-01-01", estimated: true,
         tracking_mode: "count", target_count: 5 }],
     } : null);
     if (pathname.endsWith("/rpc/apply_log_command")) {
       if (!versioned || !body.p_operation || body.p_habit !== habit.id) return send({}, 403);
       const previous = entry;
-      if (body.p_command.kind === "set" && entry?.revision===body.p_expected && entry.date===body.p_day) {
+      if (body.p_command.kind==="mark"){
+        entry={id:crypto.randomUUID(),user_id:id,habit_id:habit.id,revision:crypto.randomUUID(),date:body.p_day,count:null,counts:{},status:body.p_command.status};
+      }else if (body.p_command.kind === "set" && entry?.revision===body.p_expected && entry.date===body.p_day) {
         entry={...entry,revision:crypto.randomUUID(),count:body.p_command.value,status:body.p_command.value>=5?"done":"missed",counts:{}};
         operation=body.p_operation;
       } else if (body.p_command.kind === "increment") {

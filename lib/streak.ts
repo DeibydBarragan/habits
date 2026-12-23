@@ -1,7 +1,9 @@
 import { habitStart, shiftDate, weekdayIso, type HabitChain, type Habit, type LogStatus } from "@/lib/types";
-import { chainDay, chainStart, habitDay, type Day, type Logs } from "@/lib/domain/daily";
+import { chainDay, chainStart, outcome, type Day, type Logs } from "@/lib/domain/daily";
 
+import { goalAt } from "./domain/plans";
 export type Streak = {
+  unit?: "day" | "week" | "month";
   current: number;
   best: number;
   freeze: boolean;
@@ -93,12 +95,10 @@ export function computeHabitStreak(logs: Record<string, LogStatus>, days: number
 }
 
 export function habitStreak(h: Habit, logs: Logs, today: string, end = today) {
-  return streakFrom(
-    habitStart(h),
-    end,
-    (date) => habitDay(h, date, today, logs.get(h.id)?.get(date)),
-    h.resets,
-  );
+  const goal = goalAt(h, end);
+  const start = goal && goal.from > habitStart(h) ? goal.from : habitStart(h);
+  const result = streakFrom(start, end, (date) => outcome(h, logs, date, today), h.resets);
+  return goal ? { ...result, unit: goal.unit } : result;
 }
 
 export function computeChainStreak(

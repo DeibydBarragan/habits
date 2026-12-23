@@ -139,6 +139,10 @@ export type Database = {
     Views: Record<never, never>;
     Functions: {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      set_push_device:{Args:{p_device:string;p_subscription:Json};Returns:boolean};
+      defer_push:{Args:{p_device:string;p_habit:string;p_skip:boolean};Returns:boolean};
+      configure_activity:{Args:{p_id:string;p_chain:boolean;p_data:Json};Returns:boolean};
+      finish_session:{Args:{p_id:string;p_habit:string;p_day:string;p_ms:number};Returns:boolean};
       save_routine: {
         Args: { p_id: string | null; p_name: string; p_time: string | null; p_steps: Json; p_disable: boolean };
         Returns: string;

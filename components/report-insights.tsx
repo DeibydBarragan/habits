@@ -15,7 +15,7 @@ import {
   type Timeline,
 } from "@/lib/reports";
 import { habitStart, weekdayIso, type Habit, type HabitChain, type HabitCategory } from "@/lib/types";
-import { habitDay, chainDay, chainStart } from "@/lib/domain/daily";
+import { outcome, chainDay, chainStart } from "@/lib/domain/daily";
 import { streakUsage } from "@/lib/streak";
 import type { useJournal } from "./use-journal";
 
@@ -246,9 +246,7 @@ export function ReportInsights({
       start || today,
       period.end,
       (date) =>
-        habit
-          ? habitDay(habit, date, today, logs.get(habit.id)?.get(date))
-          : chainDay(chain?.habits ?? [], logs, date, today, chain),
+        habit ? outcome(habit, logs, date, today) : chainDay(chain?.habits ?? [], logs, date, today, chain),
       (habit ? [habit] : (chain?.habits ?? [])).flatMap((h) => h.resets ?? []),
       period.start,
     );
@@ -268,7 +266,7 @@ export function ReportInsights({
       let n = 0,
         done = 0;
       for (const h of habits) {
-        const status = habitDay(h, date, today, logs.get(h.id)?.get(date));
+        const status = outcome(h, logs, date, today);
         if (status === "rest") continue;
         n++;
         if (status === "done") done++;
@@ -296,6 +294,7 @@ export function ReportInsights({
   const { days, prev, prior, delta, usage, perfect, stats, groups } = data;
   const weekday = (date: string) =>
     new Date(date + "T12:00:00").toLocaleDateString(lang, { weekday: "long" });
+  const duration = days.flatMap((d) => d.steps).reduce((sum, s) => sum + s.elapsedMs, 0);
   const recent = days.slice(-7);
   const before = days.slice(-14, -7);
   const sample = score(recent);
@@ -354,6 +353,11 @@ export function ReportInsights({
           </div>
         ))}
       </dl>
+      {duration > 0 && (
+        <p className="text-xs">
+          {es ? "Tiempo registrado" : "Recorded time"} · {fmt(duration / 60000)} min
+        </p>
+      )}
       {stats.units.map((u) => (
         <p className="text-xs" key={u.unit}>
           <b>
@@ -453,6 +457,13 @@ export function ReportInsights({
                         {d.steps.map((s) => (
                           <p key={s.habitId + s.counterId}>
                             {s.habit} {s.counter} · {labels[s.stepStatus]} {s.value} {s.unit}
+                            {s.goalTarget && (
+                              <>
+                                {" "}
+                                · {s.goalDone}/{s.goalTarget}
+                              </>
+                            )}
+                            {!!s.elapsedMs && <> · {Math.round(s.elapsedMs / 1000)} s</>}
                           </p>
                         ))}
                       </td>

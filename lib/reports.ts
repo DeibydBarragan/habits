@@ -1,3 +1,4 @@
+import { progress } from "./domain/plans";
 import {
   habitAt,
   habitStart,
@@ -8,7 +9,7 @@ import {
   type Habit,
   type HabitChain,
 } from "./types";
-import { chainDay, habitDay, membersAt, type Day, type Logs } from "./domain/daily";
+import { chainDay, habitDay, outcome, membersAt, type Day, type Logs } from "./domain/daily";
 
 export type Period = { start: string; end: string };
 export const ranges = ["7", "30", "90", "month", "year", "all", "custom"];
@@ -65,12 +66,20 @@ export function series(
     const status = chain
       ? chainDay(members, logs, date, today, chain)
       : h
-        ? habitDay(h, date, today, logs.get(h.id)?.get(date))
+        ? outcome(h, logs, date, today)
         : "rest";
     const steps = members.flatMap((member) => {
       const row = logs.get(member.id)?.get(date);
       const state = habitDay(member, date, today, row);
-      if (state === "rest" || status === "rest") return [];
+      const goal = progress(member, logs.get(member.id), date, today);
+      const duration =
+        member.sessions?.filter((s) => s.day === date).reduce((n, s) => n + s.elapsed_ms, 0) ?? 0;
+      if (
+        (state === "rest" || status === "rest") &&
+        !duration &&
+        !(goal && goal.end === date && status !== "rest")
+      )
+        return [];
       const version = member.versions?.find((v) => v.valid_from <= date);
       const dated = habitAt(member, date);
       const counters = dated.counters?.length
@@ -94,6 +103,12 @@ export function series(
         unit: c.unit ?? "",
         target: c.target_count,
         value: c.id ? (row?.counts?.[c.id] ?? null) : (row?.count ?? null),
+        goalFrom: goal?.start ?? null,
+        goalUnit: goal?.unit ?? "day",
+        goalTarget: goal?.target ?? null,
+        goalDone: goal?.done ?? null,
+        goalEnd: goal?.end ?? null,
+        elapsedMs: c === counters[0] ? duration : 0,
         routineId: chain?.id ?? null,
         routine: chain?.name ?? null,
         position: chain ? members.indexOf(member) + 1 : null,

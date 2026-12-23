@@ -1,6 +1,6 @@
 # Habits · Fase 5 · Informes
 
-Rama local `codex/fase-5` sobre la [fase 4](RESULTADOS_FASE_4.md). La fase 5 usa el esquema existente y no necesita otra migración de Supabase.
+Publicada en `main` con [7b9244e](https://github.com/DeibydBarragan/habits/commit/7b9244e) sobre la [fase 4](RESULTADOS_FASE_4.md). [GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51232070963) pasó y Vercel confirmó el despliegue. La fase 5 usa el esquema existente y no necesita otra migración de Supabase.
 
 ## Uso
 

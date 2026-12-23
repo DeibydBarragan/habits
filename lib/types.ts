@@ -1,3 +1,4 @@
+import type {Plan,Pause} from "./domain/plans";
 export const PALETTE_12 = [
   "#F97316",
   "#2563EB",
@@ -46,6 +47,7 @@ export type HabitVersion = {
 type Period = { valid_from: string; valid_until: string | null };
 export type Routine = Period & {
   id: string;
+  pauses?:Pause[];
   source_head: string | null;
   name: string;
   chain_time: string | null;
@@ -81,6 +83,8 @@ export type Habit = {
   versions?: HabitVersion[];
   pauses?: { starts_on: string; ends_on: string }[];
   resets?: string[];
+  plan?: Plan;
+  sessions?: {day:string;elapsed_ms:number}[];
 };
 
 export type HabitChain = {

@@ -1,3 +1,4 @@
+import {planSchema} from "./plans";
 import { z } from "zod";
 import { habitStart, PALETTE_12, type Habit } from "@/lib/types";
 import { counterKey } from "./logs";
@@ -74,11 +75,14 @@ export function decodeHabit(row: Database["public"]["Tables"]["habits"]["Row"], 
 const period = z.object({ valid_from: z.iso.date(), valid_until: z.iso.date().nullable() });
 export const modelSchema = z.object({
   zone: z.string().min(1),
+  plans:z.array(planSchema.extend({habit_id:idSchema})).default([]),
+  sessions:z.array(z.object({habit_id:idSchema,day:z.iso.date(),elapsed_ms:z.int().nonnegative()})).default([]),
   versions: z.array(z.object({
     habit_id: idSchema, valid_from: z.iso.date(), estimated: z.boolean(),
     type, days_active: days, tracking_mode: tracking, target_count: target.nullable(), unit, counters,
   })),
   chains: z.array(period.extend({
+    pauses:z.array(z.object({starts_on:z.iso.date(),ends_on:z.iso.date()})).default([]),
     id: idSchema, source_head: idSchema.nullable(), name: z.string(),
     chain_time: z.string().nullable(), estimated: z.boolean(),
   })),

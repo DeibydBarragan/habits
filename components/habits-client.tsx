@@ -116,7 +116,7 @@ export function HabitsClient({
       <HabitFilters filters={filters} categories={categories} habits={habits} />
       {filters.activeTab === "habits" ? (
         <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
-          <HabitCards filters={filters} categories={categories} streaks={streaks} openEdit={openEdit} />
+          <HabitCards today={today} zone={timeZone} filters={filters} categories={categories} streaks={streaks} openEdit={openEdit} />
           <Categories categories={categories} create={() => catCreateModal.open()} openCatEdit={openCatEdit} />
         </div>
       ) : (

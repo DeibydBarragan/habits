@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) implementada en la rama local `codex/fase-5`.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) en `codex/fase-6` con pruebas locales.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -152,11 +152,11 @@ Se ensayó la reversión con tres cuentas sintéticas y se verificó la [activac
 
 **Prioridad media · 20–35 h.** Empezar con avisos dentro de la aplicación y probar notificaciones push con permiso explícito en los dispositivos compatibles.
 
-- [ ] **6.1 · Metas por periodo (5–8 h).** Permitir una cantidad de cumplimientos semanales o mensuales, objetivos progresivos y fecha de inicio. Distinguir metas por día de metas por periodo. Calcular su racha por semanas o meses cerrados y mostrar la unidad junto al resultado.
-- [ ] **6.2 · Pausas y vacaciones (3–5 h).** Pausar un hábito o una rutina durante fechas concretas y reanudar automáticamente. Excluir pausas del denominador y suprimir avisos. Si todo el periodo está en pausa, omitirlo. Para pausas parciales, mantener la meta acordada y avisar si ya es inalcanzable para permitir ajustarla.
-- [ ] **6.3 · Duración y sesiones guiadas (4–7 h).** Incorporar temporizador con inicio, pausa, reanudación y fin, instrucciones y descansos entre pasos. Persistir marcas de tiempo para recuperar sesiones tras suspender la aplicación. Pedir confirmación al asignar una sesión que atraviesa la medianoche.
+- [x] **6.1 · Metas por periodo (5–8 h).** Permitir una cantidad de cumplimientos semanales o mensuales, objetivos progresivos y fecha de inicio. Distinguir metas por día de metas por periodo. Calcular su racha por semanas o meses cerrados y mostrar la unidad junto al resultado.
+- [x] **6.2 · Pausas y vacaciones (3–5 h).** Pausar un hábito o una rutina durante fechas concretas y reanudar automáticamente. Excluir pausas del denominador y suprimir avisos. Si todo el periodo está en pausa, omitirlo. Para pausas parciales, mantener la meta acordada y avisar si ya es inalcanzable para permitir ajustarla.
+- [x] **6.3 · Duración y sesiones guiadas (4–7 h).** Incorporar temporizador con inicio, pausa, reanudación y fin, instrucciones y descansos entre pasos. Persistir marcas de tiempo para recuperar sesiones tras suspender la aplicación. Pedir confirmación al asignar una sesión que atraviesa la medianoche.
 - [ ] **6.4 · Recordatorios (5–9 h).** Configurar hora, días, zona, periodo de silencio y posposición. Definir el mecanismo de ejecución programada y registrar suscripciones por dispositivo. Cancelar avisos pendientes al completar, archivar o pausar. Evitar duplicados. Ofrecer avisos internos si el usuario rechaza push o el dispositivo carece de soporte.
-- [ ] **6.5 · Compatibilidad de informes (3–6 h).** Integrar nuevas metas y pausas en Hoy, rutinas, editor, informes y exportación. Mostrar «2 de 3 esta semana» sin generar fallos diarios artificiales. Verificar cambios de mes, zona horaria y versiones de meta.
+- [x] **6.5 · Compatibilidad de informes (3–6 h).** Integrar nuevas metas y pausas en Hoy, rutinas, editor, informes y exportación. Mostrar «2 de 3 esta semana» sin generar fallos diarios artificiales. Verificar cambios de mes, zona horaria y versiones de meta.
 
 **Entrega y aceptación.** R22–R24 pasan. El temporizador recupera la duración tras recargar. Un aviso programado se puede cancelar. Una meta semanal a medio cumplir mantiene su estado pendiente hasta el cierre correspondiente.
 

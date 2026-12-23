@@ -11,7 +11,8 @@ import type { habitRate30 } from "@/lib/domain/daily";
 export function HabitSummary({ habit, habitRate, streak }: {
   habit: Habit; habitRate: ReturnType<typeof habitRate30>; streak: Streak;
 }) {
-  const { t } = useLang();
+  const { t,lang } = useLang();
+  const flexible=habit.plan?.goals.some(g=>g.unit!=="day");
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
       <Card className="rounded-2xl bg-surface border border-border/50">
@@ -22,7 +23,7 @@ export function HabitSummary({ habit, habitRate, streak }: {
               <span className="text-sm font-bold tabular-nums" style={{ color: habit.color }}>{habitRate.total ? habitRate.pct + "%" : t.reports.noData}</span>
             </div>
             <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
-              {habitRate.done} <span className="text-sm font-normal text-muted">/ {habitRate.total} {t.reports.total}</span>
+              {habitRate.done} <span className="text-sm font-normal text-muted">/ {habitRate.total} {flexible?(lang==="es"?"resultados evaluados":"evaluated outcomes"):t.reports.total}</span>
             </p>
           </div>
           {habit.tracking_mode === "count" && habitRate.avg != null && (

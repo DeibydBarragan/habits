@@ -26,6 +26,20 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("push",event=>{
+  if(!event.data)return;
+  const {tag}=event.data.json();
+  event.waitUntil(self.registration.showNotification("Habits",{
+    body:"Tienes un hábito pendiente · A habit is waiting",tag:"habits:"+tag,
+    data:{habits:true}
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+  if(!event.notification.data?.habits)return;
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/hoy"));
+});
+
 function isStaticAsset(url) {
   if (url.origin !== self.location.origin) {
     // Google Fonts: cache-first también (no crítico, mejora 2ª carga)

@@ -84,7 +84,8 @@ export async function getHabitsData(supabase: Client, owner: string, fullHistory
     const versions = model.versions.filter(v => v.habit_id === h.id);
     const first = versions.at(-1);
     if (!first) throw new Error("Missing history");
-    return { ...h, versions, starts_on: first.valid_from,
+    return { ...h, plan:model.plans.find(p=>p.habit_id===h.id),
+      sessions:model.sessions.filter(s=>s.habit_id===h.id), versions, starts_on: first.valid_from,
       pauses: model.pauses.filter(p => p.habit_id === h.id),
       resets: model.resets.filter(r => r.habit_id === h.id).map(r => r.reset_on) };
   });

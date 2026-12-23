@@ -1,3 +1,4 @@
+import {ScheduleEditor} from "./schedule-editor";
 import type { ReactNode } from "react";
 import { Button, Card } from "@heroui/react";
 import { Clock, Eye, Pencil, Workflow } from "lucide-react";
@@ -26,7 +27,8 @@ function EmptyList({icon,title,description}:{icon:ReactNode;title:string;descrip
 
 type Cards = { filters: ReturnType<typeof useHabitFilters>; categories: HabitCategory[] };
 
-export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
+export function HabitCards({ today,zone,filters, categories, streaks, openEdit }: Cards & {
+  today:string; zone?:string;
   streaks: Record<string, Streak>;
   openEdit: (habit: Habit) => void;
 }) {
@@ -86,6 +88,7 @@ export function HabitCards({ filters, categories, streaks, openEdit }: Cards & {
                         />
                       </div>
                     </div>
+                    {h.versions && <ScheduleEditor item={h} today={today} zone={zone}/>}
                   </Card.Content>
                 </Card>
               </StaggerItem>
@@ -164,6 +167,7 @@ export function ChainCards({ filters, categories, logsByHabit, today, setEditing
                     </div>
                   </div>
 
+                  {chain.routine && <ScheduleEditor item={chain.routine} today={today}/>}
                   {/* Stats Row: Chain streak and 30d compliance */}
                   <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border/30">
                     {chain.routine?.estimated !== false && <p className="basis-full text-xs text-muted">{t.reports.estimate}</p>}

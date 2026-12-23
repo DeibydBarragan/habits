@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMotionValue } from "framer-motion";
 import { Button, Modal, toast, useOverlayState } from "@heroui/react";
+import {GuidedClock,BreakClock} from "./guided-clock";
+import {ScheduleNotices} from "./schedule-notices";
+import {paused} from "@/lib/domain/plans";
 import { DateNavigator } from "./today-date-navigator";
 import { CardQueue } from "./today-card-queue";
 import { useJournal, useLocalDay } from "./use-journal";
@@ -75,7 +78,7 @@ function TodayNavigation(props: Props) {
     startId={selectedDate === initialDate ? props.startId : null} handleSelectDate={handleSelectDate} />;
 }
 
-function TodaySession({ routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
+function TodaySession({ timeZone,routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
   selectedDate: string;
   handleSelectDate: (date: string) => void;
 }) {
@@ -88,6 +91,7 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
   const state = useOverlayState({ defaultOpen: !!start });
   const orderKey = CHAIN_ORDER_KEY + ':' + fullHabitsList[0]?.user_id;
   const chainOrderSnapshot = useSyncExternalStore(subscribeToChainOrder, () => getChainOrderSnapshot(orderKey), () => "");
+  const [rest,setRest]=useState(0);
   const [currentId, setCurrentId] = useState<string | null>(start);
   const [currentChainId, setCurrentChainId] = useState<string>();
   const [completedChainId, setCompletedChainId] = useState<string | null>(null);
@@ -108,7 +112,7 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
     })();
     const confirmed = (h: Habit) =>
       habitDay(h, selectedDate, today, journal.confirmed.get(h.id)?.get(selectedDate)) === "done";
-    return buildHabitChains(fullHabitsList, routines, selectedDate).filter(chain => chain.routine || selectedDate >= chainStart(chain.habits))
+    return buildHabitChains(fullHabitsList, routines, selectedDate).filter(chain => !paused(chain.routine?.pauses,selectedDate) && (chain.routine || selectedDate >= chainStart(chain.habits)))
       .map(chain => ({ ...chain, habits: chain.habits.flatMap(h => byId.get(h.id) ?? []) }))
       .filter(chain => chain.habits.length > 0).map(chain => {
       const done = chain.habits.filter(confirmed).length;
@@ -153,6 +157,7 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
     if (saving || !byId.has(id)) return;
     bgDragX.set(0);
     setCompletedChainId(null);
+    setRest(0);
     setCurrentChainId(chainId);
     setCurrentId(id);
     state.open();
@@ -161,6 +166,7 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
   function advance(skipped = false) {
     bgDragX.set(0);
     if (nextHabit) {
+      setRest(!skipped && current?.plan?.rest_seconds ? Date.now()+current.plan.rest_seconds*1000:0);
       setCurrentChainId(chain?.id);
       setCurrentId(nextHabit.id);
       return;
@@ -198,6 +204,8 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
       <DateNavigator today={today} selectedDate={selectedDate} handleSelectDate={handleSelectDate} />
       {/* Habits View: List or Chain */}
       <JournalNotice journal={journal} />
+      {!state.isOpen && routines && <GuidedClock habits={fullHabitsList} zone={timeZone}/>}
+      {journal.state==="ready" && routines && <ScheduleNotices habits={fullHabitsList} logs={journal.logs} today={today} date={selectedDate}/>}
       {journal.state === "ready" && <TodayHome
         habits={activeHabits} chains={chainProgress} featuredChain={featuredChain}
         autoExpandChainId={autoExpandChainId} completedCount={completedCount}
@@ -230,6 +238,8 @@ function TodaySession({ routines, habits, allHabits, categories, logsByHabit, to
                     {journal.undo && <Button size="sm" isDisabled={saving} onPress={() => journal.undo?.()}>{t.today.undo}</Button>}
                     <button type="button" aria-label={lang === "es" ? "Cerrar" : "Close"} className="size-10 shrink-0 text-xl" onClick={state.close}>×</button>
                   </div>
+                  {!!rest && <BreakClock key={rest} until={rest} skip={()=>setRest(0)}/>}
+                  {current.versions && selectedDate===today && <GuidedClock habits={fullHabitsList} current={current} zone={timeZone}/>}
                   {current.versions && current.tracking_mode==="count" && <details key={current.id} className="w-full rounded-xl bg-surface p-3 text-sm">
                     <summary className="cursor-pointer">{lang==="es"?"Editar cantidades":"Edit quantities"}</summary>
                     {(current.counters?.length ? current.counters : [null]).map(c=>{

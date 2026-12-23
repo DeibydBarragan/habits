@@ -1,5 +1,6 @@
 -- Only for the disposable PostgreSQL cluster in test-db.mjs.
 create role anon;
+create role service_role;
 create role authenticated;
 create schema auth;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);

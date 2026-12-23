@@ -19,6 +19,14 @@ export function AppNav({
   const [pending, startTransition] = useTransition();
   function logout() {
     startTransition(async () => {
+      if ("serviceWorker" in navigator && "PushManager" in window) {
+        try {
+          const registration = await navigator.serviceWorker.getRegistration();
+          const sub = await registration?.pushManager.getSubscription();
+          if (sub) await sub.unsubscribe();
+          for (const key of Object.keys(localStorage)) if (key.startsWith("habits:notify:")) localStorage.removeItem(key);
+        } catch { /* Logout must remain available without browser permissions. */ }
+      }
       const result = await attempt(signOut());
       if (result.error === "logout") window.location.replace("/login?error=logout");
       else if (result.error) toast.danger(t.errors.accessFail);

@@ -57,10 +57,10 @@ Use Node.js 22.18.0 (`.nvmrc`) and npm. Install the locked dependency tree with 
 
 - A day closes at local midnight. Activated accounts use the configured profile time zone. Other accounts use the device time zone from the `user-tz` cookie and a location header as a fallback. Each entry keeps its local calendar date.
 - Active weekdays use ISO numbering (Monday 1 to Sunday 7). Future dates, rest days and days before a habit starts are read-only.
-- Missing past entries count as missed. Today's pending or partial work is excluded from compliance until resolved. Manual decisions do not replace measured quantities. Averages include recorded partial amounts.
+- Daily goals count missing past entries as missed. Weekly and monthly goals evaluate only closed periods with eligible days. See [guided schedules and reminder setup](docs/RESULTADOS_FASE_6.md). Today's pending or partial work is excluded from compliance until resolved. Manual decisions do not replace measured quantities. Averages include recorded partial amounts.
 - Skipping a card leaves its entry unchanged. A chain needs every scheduled step on that day. Imported chains use an estimated start. New routines use dated memberships.
 - Two consecutive successes earn one protection. A protected failure preserves the streak and still affects compliance. Rest days do not extend or break a streak.
-- Streaks and records cover the full history. Older calendar months are fetched separately and must load completely before editing.
+- Daily streaks and records use the full history until a new goal version starts. Older calendar months are fetched separately and must load completely before editing.
 
 ### Storage compatibility
 

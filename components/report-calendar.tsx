@@ -101,6 +101,7 @@ export function ReportCalendar({ period, habit, chain, today, journal, ym, setYm
                 const isSaving = journal.pending?.date === date && journal.pending.habitId === habit.id;
                 const status = habitDay(habit, date, today, l);
                 const statusLabel =
+                  status === "pending" ? t.habit.pendingToday :
                   status === "future" ? t.reports.future
                   : status === "rest" ? t.habit.restDay
                   : !l ? t.reports.clear
