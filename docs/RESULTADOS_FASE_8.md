@@ -1,6 +1,6 @@
 # Habits · Fase 8 · Accesibilidad y rendimiento
 
-Rama local `codex/fase-8`. La referencia recuperable en producción es la [fase 7](RESULTADOS_FASE_7.md), commit `7c10632`. Esta fase no cambia el esquema de Supabase ni el formato de IndexedDB.
+Publicada en `main` con `98a93df` y la corrección de pruebas `09b39c2`. La referencia de recuperación es la [fase 7](RESULTADOS_FASE_7.md), commit `7c10632`. Esta fase no cambia el esquema de Supabase ni el formato de IndexedDB.
 
 ## Qué cambia
 
@@ -37,8 +37,12 @@ Se exportó el índice de Git a una carpeta temporal sin `.env.local` y se insta
 
 Para repetir las mediciones, ejecutar `npm run build:e2e` seguido de `npm run test:e2e -- performance.spec`. Cada caso imprime sus resultados con la etiqueta R30. Para revisar los anchos y el foco, ejecutar `npm run test:e2e -- accessibility.spec`. Las capturas de Hoy se generan en `test-results`.
 
-## Publicación pendiente y recuperación
+## Publicación y recuperación
 
-1. Validar la versión de prueba con cuentas sintéticas y luego con un grupo reducido antes del despliegue general. Comparar los resultados de Hoy, los informes y los reintentos con la versión publicada.
+[La rama pasó GitHub Actions](https://github.com/DeibydBarragan/habits/actions/runs/51270187051). La vista previa compiló, pero el acceso devolvió HTTP 500 al faltar la configuración de Supabase en ese entorno. Se mantuvieron las variables de producción limitadas a producción. Tras las pruebas con cuentas sintéticas se publicó directamente en Vercel, sin piloto con usuarios. El despliegue de producción quedó en estado READY y [el acceso](https://habits-gamma-ten.vercel.app/login) respondió HTTP 200.
+
+En los dos intentos de la [primera ejecución de main](https://github.com/DeibydBarragan/habits/actions/runs/51270716332), los servidores de prueba encontraron ocupados los puertos 45432 y 43100 respectivamente. Se cambiaron por 25432 y 23100 y se unificó su configuración. La prueba de navegación espera al botón habilitado durante la transición de fecha. Pasaron las [comprobaciones de la corrección](https://github.com/DeibydBarragan/habits/actions/runs/51485467520).
+
+1. Ante una incidencia, comparar Hoy, los informes y los reintentos con la versión anterior usando una cuenta de prueba.
 2. Si se pierden cambios, se mezclan cuentas o falla la carga, detener la ampliación y restaurar en Vercel el despliegue de `7c10632`.
 3. Conservar IndexedDB y las suscripciones. Abrir la aplicación con red, comprobar la actualización del Service Worker y confirmar que se vacía la cola de la cuenta original. No borrar datos del sitio con operaciones pendientes.

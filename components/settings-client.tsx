@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import {PreferencePanel} from "./personal-tools";
+import type {Preferences} from "@/lib/personal";
 import { Pencil, User } from "lucide-react";
 import { Button, Card, Input, Label, Spinner, TextField, toast, useOverlayState } from "@heroui/react";
 import { useLang } from "@/components/language";
@@ -9,10 +11,11 @@ import { exportJournal } from "@/actions/history";
 import { attempt } from "@/lib/result";
 import { updateProfile, resetStreaks, deleteAccount, setPassword } from "@/actions/account";
 
-export function SettingsClient({ owner, name, email, hasPassword, canReset }: { owner: string; canReset: boolean; name: string | null; email: string | null; hasPassword: boolean }) {
+export function SettingsClient({ prefs,owner, name, email, hasPassword, canReset }: { prefs:Preferences; owner: string; canReset: boolean; name: string | null; email: string | null; hasPassword: boolean }) {
   const { t, lang } = useLang();
   const nameModal = useOverlayState();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [includeNotes,include]=useState(false);
   const [delText, setDelText] = useState("");
 
   const [busy, startAction] = useTransition();
@@ -32,7 +35,7 @@ export function SettingsClient({ owner, name, email, hasPassword, canReset }: { 
     setFailure("");
     startAction(async () => {
       try {
-        const data = await exportJournal(owner);
+        const data = await exportJournal(owner,includeNotes);
         if (!data) throw new Error();
         const a = document.createElement("a");
         a.download = "habits.json";
@@ -75,6 +78,7 @@ export function SettingsClient({ owner, name, email, hasPassword, canReset }: { 
       </Card>
 
       {/* Edit Profile Modal */}
+      <PreferencePanel owner={owner} initial={prefs}/>
       <GlassModal
         state={nameModal}
         title={t.settings.profile}
@@ -127,6 +131,7 @@ export function SettingsClient({ owner, name, email, hasPassword, canReset }: { 
           <div className="mt-4 border-t border-danger/20 pt-4">
             <p className="text-sm font-semibold text-foreground">{t.settings.deleteTitle}</p>
             <p className="mt-1 text-xs text-muted">{t.settings.deleteHint}</p>
+            <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={includeNotes} onChange={e=>include(e.target.checked)}/>{lang==="es"?"Incluir notas privadas en este JSON":"Include private notes in this JSON"}</label>
             <button type="button" className="mt-3 text-sm underline" disabled={busy} onClick={downloadHistory}>
               {lang === "es" ? "Descargar todo el historial, incluidos los hábitos archivados (JSON)" : "Download all history, including archived habits (JSON)"}
             </button>

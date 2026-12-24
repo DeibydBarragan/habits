@@ -32,6 +32,7 @@ const habit = {
   created_at: "2025-01-01T12:00:00Z",
 };
 
+let prefs={},notes=[],lastSteps=[];
 let sample=[], history=[], stats={};
 createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, isolated.NEXT_PUBLIC_SUPABASE_URL);
@@ -47,8 +48,9 @@ createServer(async (req, res) => {
     return send(stats);
   }
   if(sample.length && pathname.startsWith("/rest/"))stats.requests++;
-  if (pathname === "/") return send({ link, passwordChanged, refreshes, sessions,operations:receipts.size,count:entry?.count });
+  if (pathname === "/") return send({ time:plans[0]?.reminder?.time,lastSteps,link, passwordChanged, refreshes, sessions,operations:receipts.size,count:entry?.count });
   if (pathname === "/scenario") {
+    prefs={};notes=[];lastSteps=[];
     sample=Array.from({length:body.size??0},(_,i)=>i?{...habit,id:crypto.randomUUID(),name:"Demo "+i}:habit);
     history=Array.from({length:body.days??0},(_,i)=>{
       const date=new Date(Date.now()-(i+1)*86400000).toLocaleDateString("en-CA",{timeZone:"America/Bogota"});
@@ -59,6 +61,12 @@ createServer(async (req, res) => {
     failLogout = !!body.failLogout;
     populated = !!body.populated;
     plans=[];sessions=[];pauses=[];
+    if(body.adaptive){
+      prefs={suggest:true};
+      plans=[{habit_id:habit.id,goals:[],instructions:"",rest_seconds:0,reminder:{
+        time:"10:00",days:habit.days_active,zone:"America/Bogota",quietStart:"22:00",quietEnd:"06:00"
+      }}];
+    }
     archived = false;
     trashed = null;
     versioned = !!body.versioned;
@@ -120,7 +128,8 @@ createServer(async (req, res) => {
     }
     if (pathname.endsWith("/rpc/save_routine")) {
       const cid = crypto.randomUUID();
-      created = body.p_steps.map(step=>({...habit,id:crypto.randomUUID(),name:step.name}));
+      lastSteps=body.p_steps;
+      created = body.p_steps.map(step=>step.id===habit.id?habit:{...habit,id:crypto.randomUUID(),name:step.name});
       routine = { id:cid, name:body.p_name, source_head:null, chain_time:body.p_time,
         valid_from:"2025-01-01",valid_until:null,estimated:false };
       return send(cid);
@@ -145,7 +154,7 @@ createServer(async (req, res) => {
       }
     }
     if (routine && pathname.endsWith("/habits")) {
-      res.setHeader("Content-Range","0-1/2");
+      res.setHeader("Content-Range","0-"+(created.length-1)+"/"+created.length);
       return send(created);
     }
     if (routine && pathname.endsWith("/rpc/journal_model")) return send({
@@ -189,8 +198,31 @@ createServer(async (req, res) => {
       if ("trashed_at" in body) trashed = body.trashed_at;
       return send({id:habit.id});
     }
+    if(pathname.endsWith("/profiles")&&searchParams.get("select")==="preferences")return send({preferences:prefs});
+    if(pathname.endsWith("/habit_logs")&&searchParams.get("select")==="date,updated_at"){
+      return send(Array.from({length:8},(_,i)=>{
+        const date=new Date(Date.now()-(i+1)*86400000).toLocaleDateString("en-CA",{timeZone:"America/Bogota"});
+        return {date,updated_at:date+"T13:25:00Z"};
+      }));
+    }
+    if(pathname.endsWith("/rpc/save_personal_preferences")){prefs={...prefs,...body.p_settings};return send(true);}
+    if(pathname.endsWith("/daily_notes")){
+      const day=body.day??searchParams.get("day")?.slice(3);
+      const row=notes.find(n=>n.day===day);
+      if(req.method==="GET"){
+        const found=day?(row?[row]:[]):notes;
+        res.setHeader("Content-Range",found.length?"0-"+(found.length-1)+"/"+found.length:"*/0");
+        return send(found);
+      }
+      if(req.method==="POST"&&row)return send({},409);
+      if(req.method!=="POST"&&searchParams.get("revision")!=="eq."+row?.revision)return send({},406);
+      notes=notes.filter(n=>n.day!==day);
+      if(req.method==="DELETE")return send(row);
+      const next={day,body:body.body,revision:crypto.randomUUID()};
+      notes.push(next);return send(next);
+    }
     if (req.method !== "GET") return failWrite ? send({ message: "Denied" }, 403) : send({ id });
-    if (pathname.endsWith("/profiles")) return send([{ name: "Demo" }]);
+    if (pathname.endsWith("/profiles")) return send([{ name: "Demo",preferences:prefs }]);
     if (pathname.endsWith("/habits") && failRead) return send({ message: "Unavailable" }, 403);
     if (pathname.endsWith("/habits")) res.setHeader("Content-Range", populated ? "0-0/1" : "*/0");
     if (pathname.endsWith("/habit_categories")) res.setHeader("Content-Range","*/0");

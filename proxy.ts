@@ -38,7 +38,7 @@ export async function proxy(request: NextRequest) {
   // Actions authenticate independently. Let transient failures reach the route's retry UI.
   if (request.method === "GET") {
     const target = signedOut && protectedPage ? "/login"
-      : user && (path === "/registro" || (path === "/login" && !request.nextUrl.searchParams.has("error"))) ? "/hoy"
+      : user && (path === "/registro" || (path === "/login" && !request.nextUrl.searchParams.has("error"))) ? "/"
       : null;
     if (target) {
       const redirect = NextResponse.redirect(new URL(target, request.url));

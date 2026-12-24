@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import {getUserAndProfile} from "@/lib/queries";
+import {preferences} from "@/lib/personal";
 import { LanguageProvider, LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDictionary } from "@/lib/i18n/server";
@@ -9,11 +10,8 @@ const base =
   "flex w-full items-center justify-center rounded-(--radius) px-4 py-3 text-[15px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 export default async function Home() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) redirect("/hoy");
+  const {user,profile}=await getUserAndProfile();
+  if(user)redirect("/"+preferences(profile?.preferences).home);
 
   const { lang, t } = await getDictionary();
 

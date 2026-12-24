@@ -39,6 +39,9 @@ const ChainEditModal = dynamic(
 );
 
 type Props = {
+  prefs:import("@/lib/personal").Preferences;
+  awards:Record<string,string|null>;
+  createRoutine:boolean;
   habits: Habit[];
   categories: HabitCategory[];
   streaks: Record<string, Streak>;
@@ -51,6 +54,7 @@ type Props = {
 };
 
 export function HabitsClient({
+  prefs,awards,createRoutine,
   habits,
   categories,
   streaks,
@@ -64,7 +68,7 @@ export function HabitsClient({
   const { t } = useLang();
   const router = useRouter();
   const createModal = useOverlayState({defaultOpen:create});
-  const [newRoutine,setNewRoutine] = useState(false);
+  const [newRoutine,setNewRoutine] = useState(createRoutine);
   const {lang} = useLang();
   const [restoreError,setRestoreError] = useState(false);
   const es = lang === "es";
@@ -117,7 +121,7 @@ export function HabitsClient({
       <HabitFilters filters={filters} categories={categories} habits={habits} />
       {filters.activeTab === "habits" ? (
         <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
-          <HabitCards today={today} zone={timeZone} filters={filters} categories={categories} streaks={streaks} openEdit={openEdit} />
+          <HabitCards awards={awards} suggest={prefs.suggest} today={today} zone={timeZone} filters={filters} categories={categories} streaks={streaks} openEdit={openEdit} />
           <Categories categories={categories} create={() => catCreateModal.open()} openCatEdit={openCatEdit} />
         </div>
       ) : (
@@ -150,7 +154,7 @@ export function HabitsClient({
       )}
 
       {/* Chain Edit Modal */}
-      {routines && (editingChain || newRoutine) && <RoutineEditor chain={editingChain} chains={filters.chains} habits={habits}
+      {routines && (editingChain || newRoutine) && <RoutineEditor showTemplates={prefs.templates} chain={editingChain} chains={filters.chains} habits={habits}
         close={()=>{setEditingChain(null);setNewRoutine(false);}} />}
       {!routines && editingChain && (
         <ChainEditModal

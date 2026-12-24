@@ -50,7 +50,7 @@ function AccessForm({ mode, issue }: { mode: Mode; issue?: Issue }) {
         else if ("pending" in result) {
           setConfirm(true);
           setNotice(t.access.pending);
-        } else window.location.replace("/hoy");
+        } else window.location.replace("/");
       } catch {
         setError(t.errors.accessFail);
       }

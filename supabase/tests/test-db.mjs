@@ -81,6 +81,17 @@ try {
   assert.throws(() => sql(`select journal.activate('${second}',true)`), /manual review/);
   for (const id of [owner, third]) sql(`select journal.activate('${id}',true)`);
   assert.equal(sql(as(owner, "select jsonb_array_length(journal_model()->'chains')")), "2");
+  sql(as(owner,`insert into daily_notes (user_id,day,body) values ('${owner}',current_date,'demo')`));
+  assert.equal(sql(as(second,"select count(*) from daily_notes")),"0");
+  assert.equal(sql(as(second,"delete from daily_notes returning body")),"");
+  assert.equal(sql(as(owner,"delete from daily_notes returning body")),"demo");
+  assert.equal(sql("select has_table_privilege('anon','public.daily_notes','select')"),"f");
+  sql(as(owner,`update profiles set preferences='{"other":true}' where id='${owner}'`));
+  assert.equal(sql(as(owner,`select public.save_personal_preferences('{"home":"habitos"}')`)),"t");
+  assert.equal(sql(as(owner,`select preferences @> '{"home":"habitos","other":true}' from profiles where id='${owner}'`)),"t");
+  assert.equal(sql(as(second,`select count(*) from profiles where id='${owner}'`)),"0");
+  assert.equal(sql(as(owner,`select public.save_personal_preferences('{"other":false}')`)),"f");
+  console.log("9.2 · note isolation and profile preferences verified");
   console.log("R15 · two migrations, shared C, unresolved references and original values verified");
   assert.throws(() => sql(`insert into chain_habits(user_id,chain_id,habit_id,position,valid_from,valid_until)
     select user_id,chain_id,habit_id,position,valid_from+1,valid_from+2 from chain_habits limit 1`), /overlapping steps/);

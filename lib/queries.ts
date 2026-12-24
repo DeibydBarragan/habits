@@ -34,7 +34,7 @@ export const getUserAndProfile = cache(async function getUserAndProfile() {
   if (!user) return { supabase, user: null, profile: null };
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("name")
+    .select("*")
     .eq("id", user.id)
     .maybeSingle();
   if (error) console.warn("habits.profile.read_failed");

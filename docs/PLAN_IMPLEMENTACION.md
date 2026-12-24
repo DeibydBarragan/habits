@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) publicada en `main` con `00911d2`. Programador activo en Supabase y Web Push configurado en Vercel. Falta comprobar la recepción en un dispositivo suscrito. [Fase 7](RESULTADOS_FASE_7.md) publicada en `main` con `7c10632`. [Fase 8](RESULTADOS_FASE_8.md) en `codex/fase-8`, pendiente de despliegue gradual.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) publicada en `main` con `00911d2`. Programador activo en Supabase y Web Push configurado en Vercel. Falta comprobar la recepción en un dispositivo suscrito. [Fase 7](RESULTADOS_FASE_7.md) publicada en `main` con `7c10632`. [Fase 8](RESULTADOS_FASE_8.md) publicada en `main` con `98a93df` y `09b39c2`, sin piloto de usuarios. [Fase 9](RESULTADOS_FASE_9.md) implementada en la rama local `codex/fase-9`, con la migración pendiente en producción.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -189,11 +189,11 @@ Se ensayó la reversión con tres cuentas sintéticas y se verificó la [activac
 
 **Opcional · 24–44 h.** Priorizar según uso real. Cada bloque se puede publicar o posponer por separado.
 
-- [ ] **9.1 · Plantillas y configuración inicial (5–9 h).** Ofrecer rutinas de estudio, lectura, ejercicio y organización. Mostrar una vista previa y permitir elegir qué pasos agregar. Detectar hábitos equivalentes y ofrecer reutilizarlos.
-- [ ] **9.2 · Personalización (5–9 h).** Permitir ordenar secciones, elegir vista inicial y habilitar accesos rápidos o pulsación prolongada con alternativas visibles. Añadir notas diarias privadas y controles de inclusión en la exportación.
-- [ ] **9.3 · Motivación opcional (3–6 h).** Incorporar reconocimientos discretos por constancia, recuperación y metas personales. Permitir desactivarlos. Comprobar que pausas legítimas y correcciones de historial se reflejan correctamente.
-- [ ] **9.4 · Calendario externo (7–13 h).** Empezar por exportación de eventos iCalendar. Definir qué se comparte y cómo se actualiza. Si se elige sincronización con un proveedor, estimar aparte permisos, revocación y resolución de conflictos.
-- [ ] **9.5 · Avisos adaptativos sencillos (4–7 h).** Sugerir ajustes de hora basados en patrones observados solo cuando existan datos suficientes. Mostrar la razón y pedir aceptación antes de modificar el horario.
+- [x] **9.1 · Plantillas y configuración inicial (5–9 h).** Ofrecer rutinas de estudio, lectura, ejercicio y organización. Mostrar una vista previa y permitir elegir qué pasos agregar. Detectar hábitos equivalentes y ofrecer reutilizarlos.
+- [x] **9.2 · Personalización (5–9 h).** Permitir ordenar secciones, elegir vista inicial y habilitar accesos rápidos o pulsación prolongada con alternativas visibles. Añadir notas diarias privadas y controles de inclusión en la exportación.
+- [x] **9.3 · Motivación opcional (3–6 h).** Incorporar reconocimientos discretos por constancia, recuperación y metas personales. Permitir desactivarlos. Comprobar que pausas legítimas y correcciones de historial se reflejan correctamente.
+- [x] **9.4 · Calendario externo (7–13 h).** Empezar por exportación de eventos iCalendar. Definir qué se comparte y cómo se actualiza. Si se elige sincronización con un proveedor, estimar aparte permisos, revocación y resolución de conflictos.
+- [x] **9.5 · Avisos adaptativos sencillos (4–7 h).** Sugerir ajustes de hora basados en patrones observados solo cuando existan datos suficientes. Mostrar la razón y pedir aceptación antes de modificar el horario.
 
 **Entrega y aceptación.** Se puede importar una plantilla sin duplicar hábitos, ocultar novedades y exportar eventos sin notas privadas. Las preferencias sobreviven al cambio de dispositivo. Los avisos permanecen bajo control del usuario.
 

@@ -1,3 +1,4 @@
+import {preferences} from "@/lib/personal";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { getUserAndProfile } from "@/lib/queries";
@@ -21,7 +22,7 @@ export default async function AjustesPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{t.settings.title}</h1>
           <p className="mt-1 text-sm text-muted">{t.settings.subtitle}</p>
         </FadeIn>
-        <SettingsClient owner={user.id} canReset={canReset} name={profile?.name ?? null} email={user.email ?? null} hasPassword={hasPassword} />
+        <SettingsClient prefs={preferences(profile?.preferences)} owner={user.id} canReset={canReset} name={profile?.name ?? null} email={user.email ?? null} hasPassword={hasPassword} />
       </AppShell>
     </ReadBoundary>
   );

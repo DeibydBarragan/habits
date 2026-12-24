@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { GlassModal } from "./glass-modal";
 import { useLang } from "./language";
+import { suggestTime } from "@/actions/personal";
 import { saveSchedule } from "@/actions/schedules";
 import { goalAt, type Goal } from "@/lib/domain/plans";
 import { habitStart, type Habit, type Routine } from "@/lib/types";
@@ -11,10 +12,12 @@ export function ScheduleEditor({
   item,
   today,
   zone,
+  suggest,
 }: {
   item: Habit | Routine;
   today: string;
   zone?: string;
+  suggest?: boolean;
 }) {
   const [open, set] = useState(false);
   const es = useLang().lang === "es";
@@ -31,7 +34,7 @@ export function ScheduleEditor({
       </button>
       {open && (
         <GlassModal isOpen onClose={() => set(false)} title={label + " · " + item.name}>
-          <Editor {...{ item, today, zone }} close={() => set(false)} />
+          <Editor {...{ item, today, zone, suggest }} close={() => set(false)} />
         </GlassModal>
       )}
     </>
@@ -41,11 +44,13 @@ function Editor({
   item,
   today,
   zone,
+  suggest,
   close,
 }: {
   item: Habit | Routine;
   today: string;
   zone?: string;
+  suggest?: boolean;
   close: () => void;
 }) {
   const { lang, t } = useLang(),
@@ -59,6 +64,8 @@ function Editor({
   const [error, fail] = useState(false);
   const [enabled, enable] = useState(!!plan?.reminder);
   const r = plan?.reminder;
+  const [time, changeTime] = useState(r?.time ?? "09:00");
+  const [advice, advise] = useState<Awaited<ReturnType<typeof suggestTime>> | undefined>();
   const max = unit === "week" ? 7 : 31;
   return (
     <form
@@ -221,7 +228,14 @@ function Editor({
             <fieldset className="grid grid-cols-2 gap-2">
               <label>
                 {es ? "Hora" : "Time"}
-                <input className={field} name="time" type="time" required defaultValue={r?.time ?? "09:00"} />
+                <input
+                  className={field}
+                  name="time"
+                  type="time"
+                  required
+                  value={time}
+                  onChange={(e) => changeTime(e.target.value)}
+                />
               </label>
               <label>
                 {es ? "Zona horaria" : "Time zone"}
@@ -233,6 +247,50 @@ function Editor({
                   defaultValue={r?.zone ?? zone ?? "UTC"}
                 />
               </label>
+              {suggest && r && habit && (
+                <div className="col-span-2 rounded-xl bg-accent/10 p-3">
+                  <button
+                    type="button"
+                    className="font-semibold text-accent"
+                    onClick={async () => {
+                      set(true);
+                      try {
+                        advise(await suggestTime(habit.user_id, habit.id));
+                      } catch {
+                        fail(true);
+                      } finally {
+                        set(false);
+                      }
+                    }}
+                  >
+                    {es ? "Consultar horario sugerido" : "Check suggested time"}
+                  </button>
+                  {advice === null && (
+                    <p>
+                      {es
+                        ? "Sin sugerencia. Se necesitan al menos 7 días registrados en 4 semanas y un patrón claro en tu zona."
+                        : "No suggestion. At least 7 logged days in 4 weeks and a clear pattern in your time zone are needed."}
+                    </p>
+                  )}
+                  {advice && (
+                    <>
+                      <p>
+                        {es ? "Últimas 4 semanas" : "Last 4 weeks"} · {advice.count}/{advice.total}{" "}
+                        {es ? "registros en la hora de las" : "entries in the hour starting at"} {advice.time}{" "}
+                        ({r.zone}).
+                      </p>
+                      <button
+                        type="button"
+                        disabled={time === advice.time}
+                        className="mt-2 font-semibold underline"
+                        onClick={() => changeTime(advice.time)}
+                      >
+                        {es ? "Usar esta hora al guardar" : "Use this time when saving"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               <datalist id={"zones-" + item.id}>
                 {Intl.supportedValuesOf?.("timeZone").map((z) => (
                   <option key={z}>{z}</option>

@@ -1,3 +1,5 @@
+import {preferences} from "@/lib/personal";
+import {Note} from "@/components/personal-tools";
 import { isISODate } from "@/lib/types";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
@@ -35,7 +37,7 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
           ) : (
             <TodayRunner
               key={user.id+initialDate}
-              scoped timeZone={timeZone} routines={agenda.routines}
+              prefs={preferences(profile?.preferences)} scoped timeZone={timeZone} routines={agenda.routines}
               allHabits={habits}
               categories={categories}
               logsByHabit={byHabit}
@@ -44,6 +46,7 @@ export default async function HoyPage({ searchParams }: { searchParams?: Promise
               startId={habits.some(h => h.id === sp?.abrir) ? sp?.abrir : null}
             />
           )}
+          <Note key={user.id+initialDate} owner={user.id} day={initialDate}/>
         </FadeIn>
       </AppShell>
     </ReadBoundary>

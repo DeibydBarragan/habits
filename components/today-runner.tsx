@@ -20,6 +20,7 @@ import { minuteOfDay, moveVisible } from "@/lib/routine-order";
 import { buildHabitChains } from "@/lib/chains";
 
 type Props = {
+  prefs?:import("@/lib/personal").Preferences;
   scoped?:boolean;
   habits?: Habit[];
   allHabits?: Habit[];
@@ -84,7 +85,7 @@ function TodayNavigation(props: Props) {
     startId={selectedDate === initialDate ? props.startId : null} handleSelectDate={handleSelectDate} />;
 }
 
-function TodaySession({ scoped,timeZone,routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
+function TodaySession({ prefs,scoped,timeZone,routines, habits, allHabits, categories, logsByHabit, today, selectedDate, startId, handleSelectDate }: Props & {
   selectedDate: string;
   handleSelectDate: (date: string) => void;
 }) {
@@ -218,7 +219,7 @@ function TodaySession({ scoped,timeZone,routines, habits, allHabits, categories,
       <JournalNotice journal={journal} />
       {!state.isOpen && routines && <GuidedClock habits={fullHabitsList} zone={timeZone}/>}
       {journal.state==="ready" && routines && <ScheduleNotices habits={fullHabitsList} logs={journal.logs} today={today} date={selectedDate}/>}
-      {journal.state === "ready" && <TodayHome
+      {journal.state === "ready" && <TodayHome prefs={prefs}
         habits={activeHabits} chains={chainProgress} featuredChain={featuredChain}
         autoExpandChainId={autoExpandChainId} completedCount={completedCount}
         selectedDate={selectedDate} today={today} lang={lang} t={t}

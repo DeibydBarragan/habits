@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const { data, error } = await db.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
     if (!error && data.session) {
       const reset = "redirectType" in data ? data.redirectType === "recovery" : recovery;
-      path = reset ? "/auth/reset" : "/hoy";
+      path = reset ? "/auth/reset" : "/";
     }
   }
   const response = NextResponse.redirect(new URL(path, process.env.NEXT_PUBLIC_SITE_URL || request.url));

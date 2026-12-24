@@ -27,7 +27,8 @@ function EmptyList({icon,title,description}:{icon:ReactNode;title:string;descrip
 
 type Cards = { filters: ReturnType<typeof useHabitFilters>; categories: HabitCategory[] };
 
-export function HabitCards({ today,zone,filters, categories, streaks, openEdit }: Cards & {
+export function HabitCards({ awards,suggest,today,zone,filters, categories, streaks, openEdit }: Cards & {
+  awards:Record<string,string|null>; suggest:boolean;
   today:string; zone?:string;
   streaks: Record<string, Streak>;
   openEdit: (habit: Habit) => void;
@@ -88,7 +89,8 @@ export function HabitCards({ today,zone,filters, categories, streaks, openEdit }
                         />
                       </div>
                     </div>
-                    {h.versions && <ScheduleEditor item={h} today={today} zone={zone}/>}
+                    {awards[h.id] && <p className="mt-2 text-sm font-semibold text-accent">{awards[h.id]==="goal"?(lang==="es"?"Meta alcanzada":"Goal reached"):awards[h.id]==="return"?(lang==="es"?"Retomaste el hábito":"Back on track"):(lang==="es"?"Tres días activos seguidos":"Three active days in a row")}</p>}
+                    {h.versions && <ScheduleEditor suggest={suggest} item={h} today={today} zone={zone}/>}
                   </Card.Content>
                 </Card>
               </StaggerItem>

@@ -4,14 +4,22 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      daily_notes: {
+        Row:{user_id:string;day:string;body:string;revision:string};
+        Insert:{user_id:string;day:string;body:string;revision?:string};
+        Update:{body?:string;revision?:string};
+        Relationships:[];
+      };
       profiles: {
         Row: {
           id: string;
+          preferences: Json;
           name: string | null;
           created_at: string | null;
         };
         Insert: {
           id: string;
+          preferences?: Json;
           name?: string | null;
           created_at?: string | null;
         };
@@ -138,6 +146,7 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      save_personal_preferences: { Args: { p_settings: Json }; Returns: boolean };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       set_push_device:{Args:{p_device:string;p_subscription:Json};Returns:boolean};
       defer_push:{Args:{p_device:string;p_habit:string;p_skip:boolean};Returns:boolean};
