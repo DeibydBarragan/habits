@@ -1,5 +1,7 @@
 # Fase 10 · ¿Qué hora conviene sugerir para un hábito diario?
 
+Publicada en `main` con [3b46fd7](https://github.com/DeibydBarragan/habits/commit/3b46fd7d851ca7d217e7ffb4856df4ebf731c09f). Vercel confirmó el despliegue en producción y el acceso respondió HTTP 200. [Verificaciones de GitHub](https://github.com/DeibydBarragan/habits/actions/runs/51487132478).
+
 **Decisión.** Conservar la regla de la fase 9. En el escenario con cambio de horario, el método ponderado obtuvo 39 aciertos de 50 frente a 35 de la fase 9 en el tramo de los días 29 a 84. En el patrón semanal igualó los 36 aciertos de la fase 9, pero cambió de hora 16 veces y la regla actual ninguna. La regla por día de semana acertó los 50 registros en ese escenario, aunque falló sus 13 sugerencias evaluables en el escenario irregular de hábitos antiguos.
 
 ## Alcance y reproducción
