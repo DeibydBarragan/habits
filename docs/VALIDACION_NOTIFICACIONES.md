@@ -24,7 +24,28 @@ Para repetir la prueba local, ejecutá `node scripts/test-device.mjs` y abrí la
 
 Se publicó [5c4cfea](https://github.com/DeibydBarragan/habits/commit/5c4cfea) en main. Vercel confirmó el despliegue en producción. En Supabase se verificó una sola entrada de la migración 20261224021000, el dominio de Microsoft en la función, permiso de ejecución para usuarios autenticados y denegación para anónimos. Antes de la prueba había cero dispositivos y cero recordatorios, con el programador activo.
 
-La suscripción local no se comparte con el sitio publicado. Los permisos del navegador se conceden por separado. En la versión actual el botón de activación aparece en Hoy cuando ya hay un aviso pendiente. Falta confirmar la entrega desde el sitio publicado.
+La suscripción local no se comparte con el sitio publicado. Los permisos del navegador se conceden por separado. En la versión actual el botón de activación aparece en Hoy cuando ya hay un aviso pendiente.
+
+### Resultado del 23 de diciembre de 2026
+
+Se activó un recordatorio temporal de miércoles a las 09:00 en America/Bogota. La hora ya había pasado para que apareciera el botón de activación en Hoy. Esta prueba mide el envío de un aviso pendiente al registrar el dispositivo. No mide la puntualidad de un aviso futuro.
+
+| Verificación | Resultado |
+|---|---|
+| Registro en producción | Un dispositivo de Microsoft Edge en Windows |
+| Reserva en Supabase | Una a las 21:17:01 de Bogotá |
+| Respuesta de Vercel al programador | HTTP 200, una reserva y cero fallos de envío |
+| Estado tras retirar el aviso | Cero recordatorios, un dispositivo suscrito y una sola reserva |
+
+La primera respuesta confirma que el proveedor aceptó el envío. Pasaron las [verificaciones de la corrección](https://github.com/DeibydBarragan/habits/actions/runs/51488871282).
+
+### Segunda prueba y confirmación visual
+
+Se programó un segundo hábito antes de las 21:20 para que el aviso venciera a esa hora. Supabase reservó el envío a las 21:20:00, hora de Bogotá. Vercel respondió HTTP 200 con una reserva y cero fallos. La captura del usuario confirma que Windows mostró a través de Microsoft Edge el aviso genérico del dominio de producción `habits-gamma-ten.vercel.app`. La captura no incluye la hora exacta de recepción.
+
+Tras retirar los dos avisos temporales quedaron dos reservas en total, cero recordatorios configurados y un dispositivo suscrito. Había pestañas de Habits abiertas. No se verificó la apertura de Hoy al pulsar la notificación.
+
+### Prueba adicional con todas las pestañas cerradas
 
 1. Con una cuenta de prueba y un dispositivo autorizado, elegir **Activar en este dispositivo** y conceder permiso. Confirmar que aparece la opción de desactivar.
 2. En **Hábitos → Programar**, guardar un aviso para hoy unos minutos más adelante, fuera del silencio y en la zona horaria de la cuenta. Dejar el hábito pendiente y cerrar todas las pestañas de Habits.
