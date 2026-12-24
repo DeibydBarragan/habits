@@ -196,6 +196,13 @@ try {
   assert.equal(sql(as(third,"select count(*) from guided_sessions")),"0");
   const device=randomUUID();
   const subscription={endpoint:"https://fcm.googleapis.com/test",keys:{auth:"fixture",p256dh:"fixture"}};
+  const edge = endpoint => sql(as(owner, "select set_push_device('" + device + "','" +
+    JSON.stringify({...subscription, endpoint}) + "')"));
+  assert.equal(edge("https://wns2-bn3p.notify.windows.com/test"),"t");
+  assert.equal(edge("https://wns2-bn3p.notify.windows.com.invalid/test"),"f");
+  assert.equal(edge("https://wns2-bn3p.notify.windows.com@invalid.test/test"),"f");
+  assert.equal(edge("http://wns2-bn3p.notify.windows.com/test"),"f");
+  assert.equal(edge(subscription.endpoint),"t");
   const reminder={time:"00:00",days:[1,2,3,4,5,6,7],zone:"UTC",quietStart:"00:00",quietEnd:"00:00"};
   sql(as(owner,`select configure_activity('${walk}',false,'${JSON.stringify({reminder})}');select set_push_device('${device}','${JSON.stringify(subscription)}')`));
   assert.throws(()=>sql(as(owner,"select * from claim_due_push()")),/permission denied/);

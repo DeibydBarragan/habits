@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { goalSchema, reminderSchema } from "@/lib/domain/plans";
 import { session, refreshHabits } from "@/lib/mutations";
+import { isPushEndpoint } from "@/lib/push-endpoint.mjs";
 
 const schema = z
   .object({
@@ -28,10 +29,7 @@ export async function saveSchedule(input: z.input<typeof schema>) {
 }
 
 const subscription = z.object({
-  endpoint: z
-    .string()
-    .max(2048)
-    .regex(/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)\//),
+  endpoint: z.string().refine(isPushEndpoint),
   keys: z.object({ auth: z.string().min(1).max(256), p256dh: z.string().min(1).max(256) }),
 });
 export async function registerDevice(id: string, value: PushSubscriptionJSON | null) {

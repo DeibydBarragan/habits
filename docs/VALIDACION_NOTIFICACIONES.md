@@ -10,9 +10,19 @@ Pasaron tres repeticiones, la compilación aislada, TypeScript y ESLint. El cont
 
 Para repetir, ejecutá `npm run build:e2e` y después `npm run test:e2e -- notifications.spec --repeat-each=3`.
 
-## Recepción real pendiente
+La validación automatizada se publicó en `main` con `586704b` y pasó las [comprobaciones de GitHub](https://github.com/DeibydBarragan/habits/actions/runs/51487664385).
 
-Chromium no concedió permiso al servicio en el entorno automatizado. La prueba intercepta la presentación del aviso y la apertura de la ventana. No verifica el transporte Web Push, el arranque del servicio detenido ni la pantalla del dispositivo.
+## Recepción real en Windows y Microsoft Edge
+
+El 23 de diciembre de 2026 a las 21:04:30 (UTC−5), el proveedor de Microsoft aceptó un aviso de prueba y el servicio del navegador confirmó la recepción. La captura del usuario confirma que Windows mostró el mensaje bilingüe de Habits sin revelar el nombre del hábito. El origen fue local. No se confirmó la apertura mediante pulsación ni se usó el programador de producción.
+
+El proveedor regional de Edge no estaba admitido por la aplicación, el emisor ni la base de datos. La corrección local agrega la validación de un subdominio de `notify.windows.com` por HTTPS y conserva los tres proveedores anteriores. Se probaron el emisor simulado y la [migración](../supabase/migrations/20261224021000_edge_web_push.sql) en PostgreSQL temporal, incluidos dominios parecidos y direcciones con credenciales.
+
+Para repetir la prueba local, ejecutá `node scripts/test-device.mjs` y abrí la dirección que imprime en el navegador del equipo. Aceptá un aviso y cerrá la pestaña cuando se indique. El envío se hace después de 20 segundos. Al pulsar el aviso, la página local permite retirar la suscripción. También se puede volver a la dirección original para retirarla. El servidor dura una hora, usa claves temporales y expone solo el proveedor y el resultado en `/status`, sin guardar la dirección de suscripción.
+
+## Prueba de producción pendiente
+
+Aplicar la migración y publicar la corrección antes de probar Edge. La suscripción local no se comparte con el sitio publicado. Los permisos del navegador se conceden por separado. En la versión actual el botón de activación aparece en Hoy cuando ya hay un aviso pendiente.
 
 1. Con una cuenta de prueba y un dispositivo autorizado, elegir **Activar en este dispositivo** y conceder permiso. Confirmar que aparece la opción de desactivar.
 2. En **Hábitos → Programar**, guardar un aviso para hoy unos minutos más adelante, fuera del silencio y en la zona horaria de la cuenta. Dejar el hábito pendiente y cerrar todas las pestañas de Habits.
