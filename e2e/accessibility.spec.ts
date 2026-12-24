@@ -71,7 +71,7 @@ test("R29 · idioma, tema y cuatro anchos", async ({ page }) => {
 test("Cambiar el día y el intervalo consulta los datos de destino", async ({ page }) => {
   await page.getByRole("button", { name: "Día anterior" }).click();
   await expect(page).toHaveURL(/fecha=/);
-  await page.getByRole("button", { name: "Día siguiente" }).click();
+  await page.getByRole("button", { name: "Día siguiente", disabled: false }).click();
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/informes");
   await page.getByLabel("Periodo", { exact: true }).selectOption("7");

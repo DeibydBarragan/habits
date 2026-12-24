@@ -203,4 +203,4 @@ createServer(async (req, res) => {
     return send(pathname.endsWith("/habits") && populated ? [{...habit,archived,trashed_at:trashed}] : []);
   }
   send({}, 404);
-}).listen(45432, "127.0.0.1");
+}).listen(Number(new URL(isolated.NEXT_PUBLIC_SUPABASE_URL).port), "127.0.0.1");

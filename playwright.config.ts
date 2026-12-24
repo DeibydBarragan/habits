@@ -16,6 +16,6 @@ export default defineConfig({
   },
   webServer: [
     { command: "node e2e/supabase.mjs", url: isolated.NEXT_PUBLIC_SUPABASE_URL },
-    { command: "npm run start -- -H 127.0.0.1 -p 43100", url: isolated.NEXT_PUBLIC_SITE_URL, env: isolated },
+    { command: `npm run start -- -H 127.0.0.1 -p ${new URL(isolated.NEXT_PUBLIC_SITE_URL).port}`, url: isolated.NEXT_PUBLIC_SITE_URL, env: isolated },
   ],
 });

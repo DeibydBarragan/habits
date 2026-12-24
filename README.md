@@ -82,7 +82,7 @@ npm run build:e2e
 npm run test:e2e
 ```
 
-Keep ports 43100 and 45432 free for Playwright. The isolated build replaces `.next` and points at loopback even if `.env.local` exists. Run `npm run build` again before `npm start` to serve a regular build. GitHub Actions runs the same checks on pushes and pull requests. The workflow needs no Supabase secrets.
+Keep ports 23100 and 25432 free for Playwright. The isolated build replaces `.next` and points at loopback even if `.env.local` exists. Run `npm run build` again before `npm start` to serve a regular build. GitHub Actions runs the same checks on pushes and pull requests. The workflow needs no Supabase secrets.
 
 The database types in `lib/supabase/database.types.ts` describe the public schema. After changing it, regenerate the types from the intended project and check the JSON adapters in `lib/domain`.
 
