@@ -20,9 +20,11 @@ El proveedor regional de Edge no estaba admitido por la aplicación, el emisor n
 
 Para repetir la prueba local, ejecutá `node scripts/test-device.mjs` y abrí la dirección que imprime en el navegador del equipo. Aceptá un aviso y cerrá la pestaña cuando se indique. El envío se hace después de 20 segundos. Al pulsar el aviso, la página local permite retirar la suscripción. También se puede volver a la dirección original para retirarla. El servidor dura una hora, usa claves temporales y expone solo el proveedor y el resultado en `/status`, sin guardar la dirección de suscripción.
 
-## Prueba de producción pendiente
+## Despliegue y prueba en producción
 
-Aplicar la migración y publicar la corrección antes de probar Edge. La suscripción local no se comparte con el sitio publicado. Los permisos del navegador se conceden por separado. En la versión actual el botón de activación aparece en Hoy cuando ya hay un aviso pendiente.
+Se publicó [5c4cfea](https://github.com/DeibydBarragan/habits/commit/5c4cfea) en main. Vercel confirmó el despliegue en producción. En Supabase se verificó una sola entrada de la migración 20261224021000, el dominio de Microsoft en la función, permiso de ejecución para usuarios autenticados y denegación para anónimos. Antes de la prueba había cero dispositivos y cero recordatorios, con el programador activo.
+
+La suscripción local no se comparte con el sitio publicado. Los permisos del navegador se conceden por separado. En la versión actual el botón de activación aparece en Hoy cuando ya hay un aviso pendiente. Falta confirmar la entrega desde el sitio publicado.
 
 1. Con una cuenta de prueba y un dispositivo autorizado, elegir **Activar en este dispositivo** y conceder permiso. Confirmar que aparece la opción de desactivar.
 2. En **Hábitos → Programar**, guardar un aviso para hoy unos minutos más adelante, fuera del silencio y en la zona horaria de la cuenta. Dejar el hábito pendiente y cerrar todas las pestañas de Habits.
