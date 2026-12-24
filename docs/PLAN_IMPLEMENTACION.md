@@ -2,7 +2,7 @@
 
 **Base de la revisión** · Rama `main`, revisión `5c5464b`, 22 de diciembre de 2026.
 
-**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) publicada en `main` con `00911d2`. Programador activo en Supabase y Web Push configurado en Vercel. Falta comprobar la recepción en un dispositivo suscrito. [Fase 7](RESULTADOS_FASE_7.md) publicada en `main` con `7c10632`. [Fase 8](RESULTADOS_FASE_8.md) publicada en `main` con `98a93df` y `09b39c2`, sin piloto de usuarios. [Fase 9](RESULTADOS_FASE_9.md) implementada en la rama local `codex/fase-9`, con la migración pendiente en producción.
+**Estado** · [Fases 1 y 2](RESULTADOS_FASES_1_Y_2.md) publicadas en `main` en los commits `1fecd98` y `e718d2c`. [Fase 3](RESULTADOS_FASE_3.md) publicada en `main` y activa en Supabase. [Fase 4](RESULTADOS_FASE_4.md) publicada en `main` con el editor activo en Supabase. [Fase 5](RESULTADOS_FASE_5.md) publicada en `main` con `7b9244e`. [Fase 6](RESULTADOS_FASE_6.md) publicada en `main` con `00911d2`. Programador activo en Supabase y Web Push configurado en Vercel. Falta comprobar la recepción en un dispositivo suscrito. [Fase 7](RESULTADOS_FASE_7.md) publicada en `main` con `7c10632`. [Fase 8](RESULTADOS_FASE_8.md) publicada en `main` con `98a93df` y `09b39c2`, sin piloto de usuarios. [Fase 9](RESULTADOS_FASE_9.md) publicada en `main` con `c993786` y activa en Supabase. [Fase 10](RESULTADOS_FASE_10.md) evaluada localmente con datos sintéticos. Se conserva la regla actual.
 
 La primera entrega debe responder con fiabilidad a tres preguntas del usuario. ¿Qué me toca hoy? ¿Qué quedó guardado? ¿Cómo se calculó mi progreso? Una vez resueltas, el proyecto puede incorporar rutinas reutilizables, informes y funcionamiento sin conexión.
 
@@ -199,12 +199,14 @@ Se ensayó la reversión con tres cuentas sintéticas y se verificó la [activac
 
 ## Fase 10 · Evaluar análisis predictivo
 
+La evaluación sintética permite decidir si continuar. Sin piloto, la aceptación, el cumplimiento posterior y los descartes siguen sin medirse en usuarios reales.
+
 **Opcional y experimental · 16–32 h.** Limitar el esfuerzo a determinar si un modelo mejora las reglas descriptivas de las fases 5 y 9. Un sistema predictivo en producción requeriría una estimación posterior.
 
-- [ ] **10.1 · Definir la decisión (3–6 h).** Elegir una pregunta concreta, por ejemplo qué franja conviene sugerir para una rutina. Medir aceptación, cumplimiento posterior y avisos descartados. Definir qué datos están disponibles antes de emitir la recomendación.
-- [ ] **10.2 · Preparar una comparación (4–8 h).** Excluir notas y datos identificables. Separar entrenamiento y evaluación por fecha. Comparar con el horario configurado y una regla simple por día de semana. Si hay pocos ejemplos, conservar la regla descriptiva.
-- [ ] **10.3 · Evaluar (6–12 h).** Medir precisión de las sugerencias, calibración si se generan probabilidades, estabilidad y frecuencia de recomendaciones. Examinar por separado hábitos nuevos y antiguos. Evitar presentar correlaciones como efectos causales.
-- [ ] **10.4 · Decidir continuidad (3–6 h).** Documentar resultados, costo y límites. Mantener el sistema sencillo si el modelo no demuestra mejora consistente. Si la mejora es suficiente, diseñar una prueba voluntaria, explicable y reversible antes de considerar su despliegue.
+- [x] **10.1 · Definir la decisión (3–6 h).** Elegir una pregunta concreta, por ejemplo qué franja conviene sugerir para una rutina. Medir aceptación, cumplimiento posterior y avisos descartados. Definir qué datos están disponibles antes de emitir la recomendación.
+- [x] **10.2 · Preparar una comparación (4–8 h).** Excluir notas y datos identificables. Separar entrenamiento y evaluación por fecha. Comparar con el horario configurado y una regla simple por día de semana. Si hay pocos ejemplos, conservar la regla descriptiva.
+- [x] **10.3 · Evaluar (6–12 h).** Medir precisión de las sugerencias, calibración si se generan probabilidades, estabilidad y frecuencia de recomendaciones. Examinar por separado hábitos nuevos y antiguos. Evitar presentar correlaciones como efectos causales.
+- [x] **10.4 · Decidir continuidad (3–6 h).** Documentar resultados, costo y límites. Mantener el sistema sencillo si el modelo no demuestra mejora consistente. Si la mejora es suficiente, diseñar una prueba voluntaria, explicable y reversible antes de considerar su despliegue.
 
 **Entrega y aceptación.** Un informe reproducible permite continuar o descartar el modelo. El funcionamiento diario no depende del resultado del experimento.
 

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "evaluate:reminders": "vitest run tests/reminder-evaluation.test.ts --reporter=verbose",
     "reminders": "node scripts/send-reminders.mjs",
     "offline:build": "esbuild offline/main.ts --bundle --minify --platform=browser --target=es2020 --outfile=public/agenda.js",
     "prebuild": "npm run offline:build",

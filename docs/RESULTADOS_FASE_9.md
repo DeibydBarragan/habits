@@ -1,6 +1,6 @@
 # Habits · Fase 9 · Plantillas, preferencias y datos privados
 
-Implementada en la rama local `codex/fase-9`. La versión publicada sigue siendo la [fase 8](RESULTADOS_FASE_8.md).
+Publicada en `main` con `c993786` y activa en [Habits](https://habits-gamma-ten.vercel.app). Pasaron las [verificaciones de GitHub](https://github.com/DeibydBarragan/habits/actions/runs/51486438843).
 
 ## Cómo usarla
 
@@ -17,9 +17,9 @@ En **Hábitos → Programar** se puede consultar una sugerencia para un aviso ya
 
 ## Base de datos y despliegue
 
-Antes de publicar, aplicar [la migración de herramientas personales](../supabase/migrations/20261223065357_personal_tools.sql) en el proyecto de Habits. La migración reutiliza las preferencias del perfil, agrega una función que combina las claves permitidas y crea una tabla de notas con seguridad por fila y control de revisión. La privacidad depende de la sesión y de los permisos de PostgreSQL. Las notas no tienen cifrado de extremo a extremo.
+Se aplicó [la migración de herramientas personales](../supabase/migrations/20261223065357_personal_tools.sql) en `supabase-habits` de la cuenta Habits and expenses. La migración reutiliza las preferencias del perfil, agrega una función que combina las claves permitidas y crea una tabla de notas con seguridad por fila y control de revisión. La privacidad depende de la sesión y de los permisos de PostgreSQL. Las notas no tienen cifrado de extremo a extremo.
 
-La migración solo se probó en PostgreSQL temporal. En caso de reversión se puede volver a la fase 8 conservando la tabla de notas y las preferencias. Eliminar la tabla borraría las notas.
+Se comprobó que la versión aparece una sola vez, que la seguridad por fila está activa y que el rol anónimo no puede leer notas ni ejecutar la función de preferencias. El rol autenticado puede insertar notas y ejecutar la función. Se conservaron los 17 hábitos y los 4 registros. En caso de reversión se puede volver a la fase 8 conservando la tabla de notas y las preferencias. Eliminar la tabla borraría las notas.
 
 ## Evidencia
 
